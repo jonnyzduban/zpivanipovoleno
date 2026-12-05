@@ -288,6 +288,11 @@
             transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease-out;
         }
 
+        .song-line {
+            display: block;
+            min-height: 1em;
+        }
+
         .chord {
             color: var(--chord-color);
             font-weight: 700;
@@ -1554,10 +1559,10 @@
         function highlightChords(text) {
             const chordRegex = /\b([A-H][b#]?(m|maj|mi|dim|aug|sus)?[0-9]?(\/[A-H][b#]?)?)\b/g;
 
-            return text.split('\n').map(line => {
+            return text.replace(/\r\n/g, '\n').split('\n').map(line => {
                 const hasLongWords = /[a-čďéěíňóřšťúůýžA-ČĎÉĚÍŇÓŘŠŤÚŮÝŽ]{4,}/.test(line);
                 if (hasLongWords) {
-                    return line;
+                    return `<span class="song-line">${line}</span>`;
                 }
 
                 const highlighted = line.replace(chordRegex, '<span class="chord" data-chord="$1">$1</span>');
@@ -1566,10 +1571,10 @@
                 const hasWordsLeft = /[a-zA-Z0-9á-žÁ-Ž]{2,}/.test(withoutChords);
 
                 if (hasChord && !hasWordsLeft) {
-                    return `<span class="chord-line">${highlighted}</span>`;
+                    return `<span class="song-line chord-line">${highlighted}</span>`;
                 }
-                return highlighted;
-            }).join('\n');
+                return `<span class="song-line">${highlighted}</span>`;
+            }).join('');
         }
 
         function startSecretTimer() {

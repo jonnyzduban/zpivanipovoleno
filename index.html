@@ -283,6 +283,81 @@
             color: var(--chord-color);
             font-weight: 700;
             background-color: transparent;
+            cursor: pointer;
+            border-radius: 3px;
+            padding: 0 1px;
+        }
+
+        .chord:active,
+        .chord.active-chord {
+            background-color: rgba(255, 152, 0, 0.22);
+        }
+
+        /* POPOVER PRO AKORD */
+        .chord-popover {
+            position: fixed;
+            z-index: 5000;
+            background-color: var(--card-bg);
+            border: 2px solid var(--accent-color);
+            border-radius: 12px;
+            padding: 8px 10px 6px 10px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            min-width: 138px;
+            -webkit-user-select: none;
+            user-select: none;
+            animation: chordPopIn 0.12s ease-out;
+        }
+
+        @keyframes chordPopIn {
+            from {
+                opacity: 0;
+                transform: scale(0.92);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .chord-popover-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+            gap: 8px;
+        }
+
+        .chord-popover-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--chord-color);
+        }
+
+        .chord-popover-close {
+            background: transparent;
+            border: none;
+            color: #888;
+            font-size: 15px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 2px 4px;
+        }
+
+        .chord-popover-diagram {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .chord-popover-note {
+            font-size: 11px;
+            color: #888;
+            margin-top: 2px;
+            text-align: center;
         }
 
         /* REŽIM PÓDIA */
@@ -402,6 +477,16 @@
         </div>
     </div>
 
+    <!-- PLOVOUCÍ DIAGRAM AKORDU -->
+    <div id="chord-popover" class="chord-popover" onclick="event.stopPropagation()">
+        <div class="chord-popover-header">
+            <span id="chord-popover-name" class="chord-popover-name"></span>
+            <button type="button" class="chord-popover-close" onclick="hideChordDiagram()" title="Zavřít">✕</button>
+        </div>
+        <div id="chord-popover-diagram" class="chord-popover-diagram"></div>
+        <div id="chord-popover-note" class="chord-popover-note"></div>
+    </div>
+
     <div class="main-container">
         <header id="main-header">
             <div id="header-title" class="header-title" onclick="goHome()">🔥 Zpívání povoleno 2.0</div>
@@ -482,6 +567,7 @@
         let isInSecretMode = false;
         let currentSongIndex = -1;
         let isAnimating = false;
+        let activeChordElement = null;
         
         let clickCount = 0;
         let clickTimer = null;
@@ -490,6 +576,107 @@
         let touchStartX = 0;
         let touchStartY = 0;
         let touchStartScrollLeft = 0;
+
+        // Databáze kytarových hmatů: [E, A, D, G, B(H), e], baseFret, barre (volitelně)
+        const CHORD_SHAPES = {
+            // C
+            'C':      { frets: [-1, 3, 2, 0, 1, 0], baseFret: 1 },
+            'Cm':     { frets: [-1, 3, 5, 5, 4, 3], baseFret: 3, barre: 3 },
+            'C7':     { frets: [-1, 3, 2, 3, 1, 0], baseFret: 1 },
+            'Cm7':    { frets: [-1, 3, 5, 3, 4, 3], baseFret: 3, barre: 3 },
+            'Cmaj7':  { frets: [-1, 3, 2, 0, 0, 0], baseFret: 1 },
+            'Csus4':  { frets: [-1, 3, 3, 0, 1, 1], baseFret: 1 },
+
+            // C# / Db
+            'C#':     { frets: [-1, 4, 6, 6, 6, 4], baseFret: 4, barre: 4 },
+            'Db':     { frets: [-1, 4, 6, 6, 6, 4], baseFret: 4, barre: 4 },
+            'C#m':    { frets: [-1, 4, 6, 6, 5, 4], baseFret: 4, barre: 4 },
+            'Dbm':    { frets: [-1, 4, 6, 6, 5, 4], baseFret: 4, barre: 4 },
+            'C#7':    { frets: [-1, 4, 6, 4, 6, 4], baseFret: 4, barre: 4 },
+            'C#m7':   { frets: [-1, 4, 6, 4, 5, 4], baseFret: 4, barre: 4 },
+
+            // D
+            'D':      { frets: [-1, -1, 0, 2, 3, 2], baseFret: 1 },
+            'Dm':     { frets: [-1, -1, 0, 2, 3, 1], baseFret: 1 },
+            'D7':     { frets: [-1, -1, 0, 2, 1, 2], baseFret: 1 },
+            'Dm7':    { frets: [-1, -1, 0, 2, 1, 1], baseFret: 1 },
+            'Dmaj7':  { frets: [-1, -1, 0, 2, 2, 2], baseFret: 1 },
+            'Dsus2':  { frets: [-1, -1, 0, 2, 3, 0], baseFret: 1 },
+            'Dsus4':  { frets: [-1, -1, 0, 2, 3, 3], baseFret: 1 },
+            'D/F#':   { frets: [2, 0, 0, 2, 3, 2],  baseFret: 1 },
+
+            // D# / Eb
+            'D#':     { frets: [-1, 6, 8, 8, 8, 6], baseFret: 6, barre: 6 },
+            'Eb':     { frets: [-1, 6, 8, 8, 8, 6], baseFret: 6, barre: 6 },
+            'D#m':    { frets: [-1, 6, 8, 8, 7, 6], baseFret: 6, barre: 6 },
+            'Ebm':    { frets: [-1, 6, 8, 8, 7, 6], baseFret: 6, barre: 6 },
+            'Eb7':    { frets: [-1, 6, 8, 6, 8, 6], baseFret: 6, barre: 6 },
+
+            // E
+            'E':      { frets: [0, 2, 2, 1, 0, 0],  baseFret: 1 },
+            'Em':     { frets: [0, 2, 2, 0, 0, 0],  baseFret: 1 },
+            'E7':     { frets: [0, 2, 0, 1, 0, 0],  baseFret: 1 },
+            'Em7':    { frets: [0, 2, 2, 0, 3, 0],  baseFret: 1 },
+            'Emaj7':  { frets: [0, 2, 1, 1, 0, 0],  baseFret: 1 },
+            'Esus4':  { frets: [0, 2, 2, 2, 0, 0],  baseFret: 1 },
+
+            // F
+            'F':      { frets: [1, 3, 3, 2, 1, 1],  baseFret: 1, barre: 1 },
+            'Fm':     { frets: [1, 3, 3, 1, 1, 1],  baseFret: 1, barre: 1 },
+            'F7':     { frets: [1, 3, 1, 2, 1, 1],  baseFret: 1, barre: 1 },
+            'Fm7':    { frets: [1, 3, 1, 1, 1, 1],  baseFret: 1, barre: 1 },
+            'Fmaj7':  { frets: [-1, -1, 3, 2, 1, 0], baseFret: 1 },
+
+            // F# / Gb
+            'F#':     { frets: [2, 4, 4, 3, 2, 2],  baseFret: 2, barre: 2 },
+            'Gb':     { frets: [2, 4, 4, 3, 2, 2],  baseFret: 2, barre: 2 },
+            'F#m':    { frets: [2, 4, 4, 2, 2, 2],  baseFret: 2, barre: 2 },
+            'Gbm':    { frets: [2, 4, 4, 2, 2, 2],  baseFret: 2, barre: 2 },
+            'F#7':    { frets: [2, 4, 2, 3, 2, 2],  baseFret: 2, barre: 2 },
+            'F#m7':   { frets: [2, 4, 2, 2, 2, 2],  baseFret: 2, barre: 2 },
+
+            // G
+            'G':      { frets: [3, 2, 0, 0, 0, 3],  baseFret: 1 },
+            'Gm':     { frets: [3, 5, 5, 3, 3, 3],  baseFret: 3, barre: 3 },
+            'G7':     { frets: [3, 2, 0, 0, 0, 1],  baseFret: 1 },
+            'Gm7':    { frets: [3, 5, 3, 3, 3, 3],  baseFret: 3, barre: 3 },
+            'Gmaj7':  { frets: [3, 2, 0, 0, 0, 2],  baseFret: 1 },
+            'Gsus4':  { frets: [3, 3, 0, 0, 1, 3],  baseFret: 1 },
+            'G/B':    { frets: [-1, 2, 0, 0, 0, 3], baseFret: 1 },
+            'G/H':    { frets: [-1, 2, 0, 0, 0, 3], baseFret: 1 },
+
+            // G# / Ab
+            'G#':     { frets: [4, 6, 6, 5, 4, 4],  baseFret: 4, barre: 4 },
+            'Ab':     { frets: [4, 6, 6, 5, 4, 4],  baseFret: 4, barre: 4 },
+            'G#m':    { frets: [4, 6, 6, 4, 4, 4],  baseFret: 4, barre: 4 },
+            'Abm':    { frets: [4, 6, 6, 4, 4, 4],  baseFret: 4, barre: 4 },
+            'G#7':    { frets: [4, 6, 4, 5, 4, 4],  baseFret: 4, barre: 4 },
+
+            // A
+            'A':      { frets: [-1, 0, 2, 2, 2, 0], baseFret: 1 },
+            'Am':     { frets: [-1, 0, 2, 2, 1, 0], baseFret: 1 },
+            'A7':     { frets: [-1, 0, 2, 0, 2, 0], baseFret: 1 },
+            'Am7':    { frets: [-1, 0, 2, 0, 1, 0], baseFret: 1 },
+            'Amaj7':  { frets: [-1, 0, 2, 1, 2, 0], baseFret: 1 },
+            'Asus2':  { frets: [-1, 0, 2, 2, 0, 0], baseFret: 1 },
+            'Asus4':  { frets: [-1, 0, 2, 2, 3, 0], baseFret: 1 },
+
+            // B (české B = Bb) / A#
+            'B':      { frets: [-1, 1, 3, 3, 3, 1], baseFret: 1, barre: 1 },
+            'Bb':     { frets: [-1, 1, 3, 3, 3, 1], baseFret: 1, barre: 1 },
+            'A#':     { frets: [-1, 1, 3, 3, 3, 1], baseFret: 1, barre: 1 },
+            'Bm':     { frets: [-1, 1, 3, 3, 2, 1], baseFret: 1, barre: 1 },
+            'Bbm':    { frets: [-1, 1, 3, 3, 2, 1], baseFret: 1, barre: 1 },
+            'A#m':    { frets: [-1, 1, 3, 3, 2, 1], baseFret: 1, barre: 1 },
+            'B7':     { frets: [-1, 1, 3, 1, 3, 1], baseFret: 1, barre: 1 },
+            'Bb7':    { frets: [-1, 1, 3, 1, 3, 1], baseFret: 1, barre: 1 },
+
+            // H (české H)
+            'H':      { frets: [-1, 2, 4, 4, 4, 2], baseFret: 2, barre: 2 },
+            'Hm':     { frets: [-1, 2, 4, 4, 3, 2], baseFret: 2, barre: 2 },
+            'H7':     { frets: [-1, 2, 1, 2, 0, 2], baseFret: 1 },
+            'Hm7':    { frets: [-1, 2, 4, 2, 3, 2], baseFret: 2, barre: 2 }
+        };
 
         // Texty a tlačítka pro přemlouvání u varování
         const noResponses = [
@@ -543,6 +730,167 @@
             }
         }
 
+        function normalizeChordName(rawChord) {
+            if (!rawChord) return '';
+            // Převede Ami -> Am, Cmi -> Cm
+            return rawChord.replace(/mi(?=[0-9]|\/|$)/g, 'm');
+        }
+
+        function lookupChordShape(rawChord) {
+            const normalized = normalizeChordName(rawChord);
+            if (CHORD_SHAPES[normalized]) {
+                return { shape: CHORD_SHAPES[normalized], note: '' };
+            }
+            // Pokud jde o lomítkový akord (např. Am/G), zkusí základní akord před lomítkem
+            if (normalized.includes('/')) {
+                const base = normalized.split('/')[0];
+                if (CHORD_SHAPES[base]) {
+                    return { shape: CHORD_SHAPES[base], note: `Základní hmat ${base}` };
+                }
+            }
+            return null;
+        }
+
+        function renderChordSVG(shape) {
+            const { frets, baseFret = 1, barre } = shape;
+            const width = 118;
+            const height = 114;
+            const leftPad = 22;
+            const topPad = 20;
+            const stringGap = 16;
+            const fretGap = 18;
+            const numFrets = 4;
+
+            let svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
+
+            // Horní nultý pražec nebo číslo výchozího pražce
+            if (baseFret === 1) {
+                svg += `<line x1="${leftPad}" y1="${topPad}" x2="${leftPad + 5 * stringGap}" y2="${topPad}" stroke="var(--text-color)" stroke-width="3.5" stroke-linecap="round"/>`;
+            } else {
+                svg += `<text x="${leftPad - 7}" y="${topPad + fretGap * 0.72}" text-anchor="end" font-size="11" font-weight="bold" fill="var(--accent-color)" font-family="sans-serif">${baseFret}fr</text>`;
+            }
+
+            // Vodorovné pražce
+            for (let f = 0; f <= numFrets; f++) {
+                const y = topPad + f * fretGap;
+                svg += `<line x1="${leftPad}" y1="${y}" x2="${leftPad + 5 * stringGap}" y2="${y}" stroke="#666" stroke-width="1.2"/>`;
+            }
+
+            // Svislé struny (E A D G H e)
+            for (let s = 0; s < 6; s++) {
+                const x = leftPad + s * stringGap;
+                svg += `<line x1="${x}" y1="${topPad}" x2="${x}" y2="${topPad + numFrets * fretGap}" stroke="#888" stroke-width="1.2"/>`;
+            }
+
+            // Barré oblouk/lišta přes struny
+            if (barre) {
+                const relFret = barre - baseFret + 1;
+                if (relFret >= 1 && relFret <= numFrets) {
+                    const y = topPad + (relFret - 0.5) * fretGap;
+                    const firstStr = frets.findIndex(f => f === barre);
+                    let lastStr = -1;
+                    for (let i = 5; i >= 0; i--) {
+                        if (frets[i] === barre) { lastStr = i; break; }
+                    }
+                    if (firstStr !== -1 && lastStr > firstStr) {
+                        const x1 = leftPad + firstStr * stringGap;
+                        const x2 = leftPad + lastStr * stringGap;
+                        svg += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="var(--accent-color)" stroke-width="9" stroke-linecap="round" opacity="0.85"/>`;
+                    }
+                }
+            }
+
+            // Značky nad pražcem (X / O) a tečky prstů
+            for (let s = 0; s < 6; s++) {
+                const x = leftPad + s * stringGap;
+                const fret = frets[s];
+
+                if (fret === -1) {
+                    svg += `<text x="${x}" y="${topPad - 6}" text-anchor="middle" font-size="11" font-weight="bold" fill="#888" font-family="sans-serif">×</text>`;
+                } else if (fret === 0) {
+                    svg += `<circle cx="${x}" cy="${topPad - 9}" r="3.5" fill="none" stroke="var(--text-color)" stroke-width="1.3"/>`;
+                } else {
+                    const relFret = fret - baseFret + 1;
+                    if (relFret >= 1 && relFret <= numFrets) {
+                        const y = topPad + (relFret - 0.5) * fretGap;
+                        svg += `<circle cx="${x}" cy="${y}" r="5.5" fill="var(--accent-color)"/>`;
+                    }
+                }
+            }
+
+            // Popisky strun dole
+            const stringLabels = ['E', 'A', 'D', 'G', 'H', 'e'];
+            for (let s = 0; s < 6; s++) {
+                const x = leftPad + s * stringGap;
+                svg += `<text x="${x}" y="${topPad + numFrets * fretGap + 13}" text-anchor="middle" font-size="9.5" fill="#888" font-family="monospace">${stringLabels[s]}</text>`;
+            }
+
+            svg += `</svg>`;
+            return svg;
+        }
+
+        function showChordDiagram(chordEl) {
+            const rawChord = chordEl.dataset.chord || chordEl.textContent.trim();
+            const popover = document.getElementById('chord-popover');
+            const nameEl = document.getElementById('chord-popover-name');
+            const diagramEl = document.getElementById('chord-popover-diagram');
+            const noteEl = document.getElementById('chord-popover-note');
+
+            // Pokud uživatel klikne na stejný již otevřený akord, zavře se
+            if (activeChordElement === chordEl && popover.style.display === 'flex') {
+                hideChordDiagram();
+                return;
+            }
+
+            if (activeChordElement) {
+                activeChordElement.classList.remove('active-chord');
+            }
+            activeChordElement = chordEl;
+            chordEl.classList.add('active-chord');
+
+            const found = lookupChordShape(rawChord);
+            nameEl.textContent = rawChord;
+
+            if (found) {
+                diagramEl.innerHTML = renderChordSVG(found.shape);
+                noteEl.textContent = found.note;
+                noteEl.style.display = found.note ? 'block' : 'none';
+            } else {
+                diagramEl.innerHTML = `<div style="padding: 16px 8px; font-size: 12px; color: #888; text-align: center;">Hmat není v databázi</div>`;
+                noteEl.style.display = 'none';
+            }
+
+            popover.style.display = 'flex';
+
+            // Umístění blízko akordu (nad nebo pod podle místa na obrazovce)
+            const rect = chordEl.getBoundingClientRect();
+            const popRect = popover.getBoundingClientRect();
+            const margin = 8;
+
+            let left = rect.left + rect.width / 2 - popRect.width / 2;
+            left = Math.max(margin, Math.min(window.innerWidth - popRect.width - margin, left));
+
+            let top = rect.top - popRect.height - 8;
+            if (top < margin) {
+                top = rect.bottom + 8;
+            }
+            if (top + popRect.height > window.innerHeight - margin) {
+                top = Math.max(margin, window.innerHeight - popRect.height - margin);
+            }
+
+            popover.style.left = `${Math.round(left)}px`;
+            popover.style.top = `${Math.round(top)}px`;
+        }
+
+        function hideChordDiagram() {
+            const popover = document.getElementById('chord-popover');
+            if (popover) popover.style.display = 'none';
+            if (activeChordElement) {
+                activeChordElement.classList.remove('active-chord');
+                activeChordElement = null;
+            }
+        }
+
         function initApp() {
             checkAgeGate();
             initTheme();
@@ -568,6 +916,16 @@
             const contentElem = document.getElementById('detail-content');
             
             detailContainer.addEventListener('click', (e) => {
+                const clickedChord = e.target.closest('.chord');
+                if (clickedChord) {
+                    e.stopPropagation();
+                    showChordDiagram(clickedChord);
+                    return;
+                }
+
+                // Kliknutí mimo akord zavře případný otevřený diagram
+                hideChordDiagram();
+
                 if (e.target.closest('button') || e.target.closest('.font-controls')) return;
 
                 clickCount++;
@@ -580,6 +938,16 @@
                     e.preventDefault();
                 }
             });
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.chord') && !e.target.closest('#chord-popover')) {
+                    hideChordDiagram();
+                }
+            });
+
+            contentElem.addEventListener('scroll', () => {
+                hideChordDiagram();
+            }, { passive: true });
 
             contentElem.addEventListener('touchstart', (e) => {
                 touchStartX = e.touches[0].clientX;
@@ -615,6 +983,7 @@
         async function navigateSong(direction) {
             if (isAnimating) return;
             isAnimating = true;
+            hideChordDiagram();
 
             const contentElem = document.getElementById('detail-content');
             const dataSource = isInSecretMode ? secretSongs : allSongs;
@@ -666,6 +1035,7 @@
 
         function toggleStageMode() {
             if (document.getElementById('view-detail').style.display === 'flex') {
+                hideChordDiagram();
                 document.body.classList.toggle('stage-mode');
                 setTimeout(autoFitFont, 50);
             }
@@ -823,6 +1193,7 @@
         }
 
         async function showDetailUI(song, songNumber) {
+            hideChordDiagram();
             document.body.classList.remove('stage-mode');
 
             document.getElementById('view-list').style.display = 'none';
@@ -895,11 +1266,13 @@
         }
 
         function changeFontSize(delta) {
+            hideChordDiagram();
             currentFontSize = Math.max(7, Math.min(32, currentFontSize + delta));
             document.getElementById('detail-content').style.fontSize = currentFontSize + 'px';
         }
 
         function goHome() {
+            hideChordDiagram();
             document.body.classList.remove('stage-mode');
             history.replaceState({ view: 'list' }, '', window.location.pathname);
             showListUI(false);
@@ -911,6 +1284,7 @@
         }
 
         async function showListUI(fromPopState = false, restoreSecret = false) {
+            hideChordDiagram();
             await releaseWakeLock();
             document.body.classList.remove('stage-mode');
             
@@ -936,7 +1310,7 @@
                 if (hasLongWords) {
                     return line;
                 }
-                return line.replace(chordRegex, '<span class="chord">$1</span>');
+                return line.replace(chordRegex, '<span class="chord" data-chord="$1">$1</span>');
             }).join('\n');
         }
 
@@ -1033,6 +1407,7 @@
 
         window.addEventListener('popstate', (event) => {
             const state = event.state;
+            hideChordDiagram();
             document.body.classList.remove('stage-mode');
 
             if (!state || state.view === 'list' || window.location.hash === '') {

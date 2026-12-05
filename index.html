@@ -302,6 +302,7 @@
             background-color: rgba(255, 152, 0, 0.22);
         }
 
+        body.lyrics-only .chord-line,
         body.lyrics-only .chord {
             display: none;
         }
@@ -584,11 +585,10 @@
         let isAnimating = false;
         let activeChordElement = null;
         let activeSongRequestId = 0;
-        let currentRawSongText = '';
 
         // Rychlá paměťová + offline keš pro texty a HTML písní
         const songTextCache = new Map();
-        const lyricsOnlyHtmlCache = new Map();
+        const highlightedHtmlCache = new Map();
         const inflightSongFetches = new Map();
         const TEXT_CACHE_PREFIX = 'song_txt_v1:';
         const MAX_STORED_SONGS = 180;
@@ -744,7 +744,6 @@
                 hideChordDiagram();
             }
             if (shouldRefit && document.getElementById('view-detail').style.display === 'flex') {
-                renderCurrentSongContent();
                 autoFitFont();
             }
         }
@@ -756,55 +755,6 @@
                 localStorage.setItem('lyrics_only_mode', String(nextState));
             } catch (e) {}
             setLyricsOnlyMode(nextState, true);
-        }
-
-        function isChordOnlyLine(line) {
-            const trimmed = line.trim();
-            if (!trimmed) return false;
-            if (/[a-čďéěíňóřšťúůýžA-ČĎÉĚÍŇÓŘŠŤÚŮÝŽ]{4,}/.test(trimmed)) return false;
-            const chordTokenRegex = /^([A-H][b#]?(m|maj|mi|dim|aug|sus)?[0-9]?(\/[A-H][b#]?)?|[|\[\]()xX0-9+\-#/:\s.,–—-]+)$/;
-            return chordTokenRegex.test(trimmed);
-        }
-
-        function buildLyricsOnlyText(text) {
-            const lines = text.split('\n');
-            const filtered = [];
-            let prevWasBlank = false;
-
-            for (const line of lines) {
-                if (isChordOnlyLine(line)) {
-                    continue;
-                }
-                const isBlank = line.trim() === '';
-                if (isBlank && prevWasBlank) {
-                    continue;
-                }
-                filtered.push(line);
-                prevWasBlank = isBlank;
-            }
-
-            return filtered.join('\n').replace(/^\n+/, '');
-        }
-
-        function getFormattedSongHtml(url, text) {
-            if (isLyricsOnlyMode) {
-                const cacheKey = url ? `${url}::lyrics` : '';
-                if (cacheKey && lyricsOnlyHtmlCache.has(cacheKey)) {
-                    return lyricsOnlyHtmlCache.get(cacheKey);
-                }
-                const html = buildLyricsOnlyText(text);
-                if (cacheKey) lyricsOnlyHtmlCache.set(cacheKey, html);
-                return html;
-            }
-            return getHighlightedSongHtml(url, text);
-        }
-
-        function renderCurrentSongContent() {
-            const contentElem = document.getElementById('detail-content');
-            if (!contentElem || !currentRawSongText || currentRawSongText.startsWith('⚠️')) return;
-            const currentList = isInSecretMode ? secretSongs : allSongs;
-            const currentSong = currentList[currentSongIndex];
-            contentElem.innerHTML = getFormattedSongHtml(currentSong ? currentSong.url : '', currentRawSongText);
         }
 
         // --- RYCHLÁ KEŠ A OFFLINE ÚLOŽIŠTĚ ---
@@ -829,7 +779,6 @@
             songTextCache.set(url, text);
             if (prev !== text) {
                 highlightedHtmlCache.delete(url);
-                lyricsOnlyHtmlCache.delete(`${url}::lyrics`);
             }
             try {
                 localStorage.setItem(TEXT_CACHE_PREFIX + url, text);
@@ -1267,11 +1216,10 @@
 
             setTimeout(() => {
                 currentSongIndex = nextIndex;
-                currentRawSongText = newText;
                 document.getElementById('detail-title').innerHTML = `<span style="color: var(--accent-color);">${currentSongIndex + 1}.</span> ${song.formattedName}`;
                 contentElem.innerHTML = newText.startsWith('⚠️')
                     ? newText
-                    : getFormattedSongHtml(song.url, newText);
+                    : getHighlightedSongHtml(song.url, newText);
                 contentElem.scrollLeft = 0;
                 autoFitFont();
                 window.scrollTo(0, 0);
@@ -1481,8 +1429,7 @@
 
             const cachedText = getCachedSongText(url);
             if (cachedText !== null) {
-                currentRawSongText = cachedText;
-                contentElem.innerHTML = getFormattedSongHtml(url, cachedText);
+                contentElem.innerHTML = getHighlightedSongHtml(url, cachedText);
                 contentElem.scrollLeft = 0;
                 autoFitFont();
                 window.scrollTo(0, 0);
@@ -1491,8 +1438,7 @@
                 loadSongTextNetwork(url, { timeoutMs: 6000, lowPriority: true })
                     .then(freshText => {
                         if (reqId === activeSongRequestId && freshText !== cachedText) {
-                            currentRawSongText = freshText;
-                            contentElem.innerHTML = getFormattedSongHtml(url, freshText);
+                            contentElem.innerHTML = getHighlightedSongHtml(url, freshText);
                             autoFitFont();
                         }
                     })
@@ -1505,8 +1451,7 @@
                 const text = await loadSongTextNetwork(url, { timeoutMs: 5000 });
                 if (reqId !== activeSongRequestId) return;
 
-                currentRawSongText = text;
-                contentElem.innerHTML = getFormattedSongHtml(url, text);
+                contentElem.innerHTML = getHighlightedSongHtml(url, text);
                 contentElem.scrollLeft = 0;
                 autoFitFont();
                 prefetchAdjacentSongs(currentSongIndex, dataSource);
@@ -1614,7 +1559,16 @@
                 if (hasLongWords) {
                     return line;
                 }
-                return line.replace(chordRegex, '<span class="chord" data-chord="$1">$1</span>');
+
+                const highlighted = line.replace(chordRegex, '<span class="chord" data-chord="$1">$1</span>');
+                const hasChord = highlighted.includes('class="chord"');
+                const withoutChords = line.replace(chordRegex, '');
+                const hasWordsLeft = /[a-zA-Z0-9á-žÁ-Ž]{2,}/.test(withoutChords);
+
+                if (hasChord && !hasWordsLeft) {
+                    return `<span class="chord-line">${highlighted}</span>`;
+                }
+                return highlighted;
             }).join('\n');
         }
 

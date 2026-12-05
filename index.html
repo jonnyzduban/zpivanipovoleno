@@ -116,6 +116,11 @@
             touch-action: manipulation;
         }
 
+        .btn-lyrics-only.active {
+            background-color: var(--accent-color);
+            color: #000000;
+        }
+
         /* Vyhledávání a Seznam */
         .search-row {
             display: flex;
@@ -295,6 +300,10 @@
         .chord:active,
         .chord.active-chord {
             background-color: rgba(255, 152, 0, 0.22);
+        }
+
+        body.lyrics-only .chord {
+            display: none;
         }
 
         /* POPOVER PRO AKORD */
@@ -495,6 +504,7 @@
         <header id="main-header">
             <div id="header-title" class="header-title" onclick="goHome()">🔥 Zpívání povoleno 2.0</div>
             <div class="header-controls">
+                <button class="btn-theme btn-lyrics-only" id="btn-lyrics-only" onclick="toggleLyricsOnly(event)" title="Režim jen text / skrýt akordy">🎤</button>
                 <button class="btn-theme" id="btn-theme" onclick="toggleTheme(event)" title="Přepnout motiv">☀️</button>
             </div>
         </header>
@@ -569,14 +579,16 @@
         let secretTimer = null;
         let secretPulseInterval = null;
         let isInSecretMode = false;
+        let isLyricsOnlyMode = false;
         let currentSongIndex = -1;
         let isAnimating = false;
         let activeChordElement = null;
         let activeSongRequestId = 0;
+        let currentRawSongText = '';
 
         // Rychlá paměťová + offline keš pro texty a HTML písní
         const songTextCache = new Map();
-        const highlightedHtmlCache = new Map();
+        const lyricsOnlyHtmlCache = new Map();
         const inflightSongFetches = new Map();
         const TEXT_CACHE_PREFIX = 'song_txt_v1:';
         const MAX_STORED_SONGS = 180;
@@ -713,6 +725,88 @@
 
         let noClickCount = 0;
 
+        // --- REŽIM JEN TEXT (SKRYTÍ AKORDŮ) ---
+        function initLyricsOnlyMode() {
+            const saved = localStorage.getItem('lyrics_only_mode') === 'true';
+            setLyricsOnlyMode(saved, false);
+        }
+
+        function setLyricsOnlyMode(enabled, shouldRefit = true) {
+            isLyricsOnlyMode = Boolean(enabled);
+            document.body.classList.toggle('lyrics-only', isLyricsOnlyMode);
+            const btn = document.getElementById('btn-lyrics-only');
+            if (btn) {
+                btn.classList.toggle('active', isLyricsOnlyMode);
+                btn.innerText = isLyricsOnlyMode ? '🎸' : '🎤';
+                btn.title = isLyricsOnlyMode ? 'Zobrazit akordy' : 'Režim jen text / skrýt akordy';
+            }
+            if (isLyricsOnlyMode) {
+                hideChordDiagram();
+            }
+            if (shouldRefit && document.getElementById('view-detail').style.display === 'flex') {
+                renderCurrentSongContent();
+                autoFitFont();
+            }
+        }
+
+        function toggleLyricsOnly(event) {
+            if (event) event.stopPropagation();
+            const nextState = !isLyricsOnlyMode;
+            try {
+                localStorage.setItem('lyrics_only_mode', String(nextState));
+            } catch (e) {}
+            setLyricsOnlyMode(nextState, true);
+        }
+
+        function isChordOnlyLine(line) {
+            const trimmed = line.trim();
+            if (!trimmed) return false;
+            if (/[a-čďéěíňóřšťúůýžA-ČĎÉĚÍŇÓŘŠŤÚŮÝŽ]{4,}/.test(trimmed)) return false;
+            const chordTokenRegex = /^([A-H][b#]?(m|maj|mi|dim|aug|sus)?[0-9]?(\/[A-H][b#]?)?|[|\[\]()xX0-9+\-#/:\s.,–—-]+)$/;
+            return chordTokenRegex.test(trimmed);
+        }
+
+        function buildLyricsOnlyText(text) {
+            const lines = text.split('\n');
+            const filtered = [];
+            let prevWasBlank = false;
+
+            for (const line of lines) {
+                if (isChordOnlyLine(line)) {
+                    continue;
+                }
+                const isBlank = line.trim() === '';
+                if (isBlank && prevWasBlank) {
+                    continue;
+                }
+                filtered.push(line);
+                prevWasBlank = isBlank;
+            }
+
+            return filtered.join('\n').replace(/^\n+/, '');
+        }
+
+        function getFormattedSongHtml(url, text) {
+            if (isLyricsOnlyMode) {
+                const cacheKey = url ? `${url}::lyrics` : '';
+                if (cacheKey && lyricsOnlyHtmlCache.has(cacheKey)) {
+                    return lyricsOnlyHtmlCache.get(cacheKey);
+                }
+                const html = buildLyricsOnlyText(text);
+                if (cacheKey) lyricsOnlyHtmlCache.set(cacheKey, html);
+                return html;
+            }
+            return getHighlightedSongHtml(url, text);
+        }
+
+        function renderCurrentSongContent() {
+            const contentElem = document.getElementById('detail-content');
+            if (!contentElem || !currentRawSongText || currentRawSongText.startsWith('⚠️')) return;
+            const currentList = isInSecretMode ? secretSongs : allSongs;
+            const currentSong = currentList[currentSongIndex];
+            contentElem.innerHTML = getFormattedSongHtml(currentSong ? currentSong.url : '', currentRawSongText);
+        }
+
         // --- RYCHLÁ KEŠ A OFFLINE ÚLOŽIŠTĚ ---
         function getCachedSongText(url) {
             if (!url) return null;
@@ -735,11 +829,11 @@
             songTextCache.set(url, text);
             if (prev !== text) {
                 highlightedHtmlCache.delete(url);
+                lyricsOnlyHtmlCache.delete(`${url}::lyrics`);
             }
             try {
                 localStorage.setItem(TEXT_CACHE_PREFIX + url, text);
             } catch (e) {
-                // Pokud je plné localStorage, uvolníme starší položky a zkusíme znovu
                 pruneStoredSongs();
                 try {
                     localStorage.setItem(TEXT_CACHE_PREFIX + url, text);
@@ -787,7 +881,6 @@
             }
         }
 
-        // Stáhne text písně (s deduplikací souběžných dotazů a uložením do keše)
         function loadSongTextNetwork(url, { timeoutMs = 5000, lowPriority = false } = {}) {
             if (inflightSongFetches.has(url)) {
                 return inflightSongFetches.get(url);
@@ -810,7 +903,6 @@
             return promise;
         }
 
-        // Přednačte sousední písně pro okamžité listování
         function prefetchAdjacentSongs(index, sourceList) {
             if (!sourceList || sourceList.length <= 1 || index < 0) return;
             const prevIdx = (index - 1 + sourceList.length) % sourceList.length;
@@ -823,7 +915,6 @@
             });
         }
 
-        // Postupné offline předstažení celého seznamu na pozadí bez zatížení UI
         function startBackgroundOfflineSync(songs) {
             if (backgroundPrefetchStarted || !songs || songs.length === 0) return;
             backgroundPrefetchStarted = true;
@@ -841,7 +932,6 @@
                     try {
                         await loadSongTextNetwork(song.url, { timeoutMs: 6000, lowPriority: true });
                     } catch (e) {
-                        // Na špatném internetu přerušíme hromadné stahování, ať nezahlcujeme linku
                         break;
                     }
                     await new Promise(r => setTimeout(r, 120));
@@ -893,7 +983,6 @@
 
         function normalizeChordName(rawChord) {
             if (!rawChord) return '';
-            // Převede Ami -> Am, Cmi -> Cm
             return rawChord.replace(/mi(?=[0-9]|\/|$)/g, 'm');
         }
 
@@ -902,7 +991,6 @@
             if (CHORD_SHAPES[normalized]) {
                 return { shape: CHORD_SHAPES[normalized], note: '' };
             }
-            // Pokud jde o lomítkový akord (např. Am/G), zkusí základní akord před lomítkem
             if (normalized.includes('/')) {
                 const base = normalized.split('/')[0];
                 if (CHORD_SHAPES[base]) {
@@ -924,26 +1012,22 @@
 
             let svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">`;
 
-            // Horní nultý pražec nebo číslo výchozího pražce
             if (baseFret === 1) {
                 svg += `<line x1="${leftPad}" y1="${topPad}" x2="${leftPad + 5 * stringGap}" y2="${topPad}" stroke="var(--text-color)" stroke-width="3.5" stroke-linecap="round"/>`;
             } else {
                 svg += `<text x="${leftPad - 7}" y="${topPad + fretGap * 0.72}" text-anchor="end" font-size="11" font-weight="bold" fill="var(--accent-color)" font-family="sans-serif">${baseFret}fr</text>`;
             }
 
-            // Vodorovné pražce
             for (let f = 0; f <= numFrets; f++) {
                 const y = topPad + f * fretGap;
                 svg += `<line x1="${leftPad}" y1="${y}" x2="${leftPad + 5 * stringGap}" y2="${y}" stroke="#666" stroke-width="1.2"/>`;
             }
 
-            // Svislé struny (E A D G H e)
             for (let s = 0; s < 6; s++) {
                 const x = leftPad + s * stringGap;
                 svg += `<line x1="${x}" y1="${topPad}" x2="${x}" y2="${topPad + numFrets * fretGap}" stroke="#888" stroke-width="1.2"/>`;
             }
 
-            // Barré oblouk/lišta přes struny
             if (barre) {
                 const relFret = barre - baseFret + 1;
                 if (relFret >= 1 && relFret <= numFrets) {
@@ -961,7 +1045,6 @@
                 }
             }
 
-            // Značky nad pražcem (X / O) a tečky prstů
             for (let s = 0; s < 6; s++) {
                 const x = leftPad + s * stringGap;
                 const fret = frets[s];
@@ -979,7 +1062,6 @@
                 }
             }
 
-            // Popisky strun dole
             const stringLabels = ['E', 'A', 'D', 'G', 'H', 'e'];
             for (let s = 0; s < 6; s++) {
                 const x = leftPad + s * stringGap;
@@ -991,13 +1073,13 @@
         }
 
         function showChordDiagram(chordEl) {
+            if (isLyricsOnlyMode) return;
             const rawChord = chordEl.dataset.chord || chordEl.textContent.trim();
             const popover = document.getElementById('chord-popover');
             const nameEl = document.getElementById('chord-popover-name');
             const diagramEl = document.getElementById('chord-popover-diagram');
             const noteEl = document.getElementById('chord-popover-note');
 
-            // Pokud uživatel klikne na stejný již otevřený akord, zavře se
             if (activeChordElement === chordEl && popover.style.display === 'flex') {
                 hideChordDiagram();
                 return;
@@ -1023,7 +1105,6 @@
 
             popover.style.display = 'flex';
 
-            // Umístění blízko akordu (nad nebo pod podle místa na obrazovce)
             const rect = chordEl.getBoundingClientRect();
             const popRect = popover.getBoundingClientRect();
             const margin = 8;
@@ -1055,6 +1136,7 @@
         function initApp() {
             checkAgeGate();
             initTheme();
+            initLyricsOnlyMode();
 
             const cachedSongs = localStorage.getItem('cached_songs');
             if (cachedSongs) {
@@ -1086,13 +1168,12 @@
             
             detailContainer.addEventListener('click', (e) => {
                 const clickedChord = e.target.closest('.chord');
-                if (clickedChord) {
+                if (clickedChord && !isLyricsOnlyMode) {
                     e.stopPropagation();
                     showChordDiagram(clickedChord);
                     return;
                 }
 
-                // Kliknutí mimo akord zavře případný otevřený diagram
                 hideChordDiagram();
 
                 if (e.target.closest('button') || e.target.closest('.font-controls')) return;
@@ -1162,7 +1243,6 @@
             const song = dataSource[nextIndex];
             const reqId = ++activeSongRequestId;
 
-            // Zkusí vzít text okamžitě z keše, nebo ho stáhnout ze sítě
             let newText = getCachedSongText(song.url);
             if (newText === null) {
                 try {
@@ -1173,7 +1253,6 @@
                         : "⚠️ Chyba při načítání písně.";
                 }
             } else {
-                // Na pozadí tiše zaktualizuje keš pro příště
                 loadSongTextNetwork(song.url, { timeoutMs: 6000, lowPriority: true }).catch(() => {});
             }
 
@@ -1188,10 +1267,11 @@
 
             setTimeout(() => {
                 currentSongIndex = nextIndex;
+                currentRawSongText = newText;
                 document.getElementById('detail-title').innerHTML = `<span style="color: var(--accent-color);">${currentSongIndex + 1}.</span> ${song.formattedName}`;
                 contentElem.innerHTML = newText.startsWith('⚠️')
                     ? newText
-                    : getHighlightedSongHtml(song.url, newText);
+                    : getFormattedSongHtml(song.url, newText);
                 contentElem.scrollLeft = 0;
                 autoFitFont();
                 window.scrollTo(0, 0);
@@ -1399,20 +1479,20 @@
             const reqId = ++activeSongRequestId;
             const dataSource = isInSecretMode ? secretSongs : allSongs;
 
-            // 1. Pokud už píseň máme v paměti nebo localStorage, zobrazíme ji OKAMŽITĚ
             const cachedText = getCachedSongText(url);
             if (cachedText !== null) {
-                contentElem.innerHTML = getHighlightedSongHtml(url, cachedText);
+                currentRawSongText = cachedText;
+                contentElem.innerHTML = getFormattedSongHtml(url, cachedText);
                 contentElem.scrollLeft = 0;
                 autoFitFont();
                 window.scrollTo(0, 0);
                 prefetchAdjacentSongs(currentSongIndex, dataSource);
 
-                // Tichá aktualizace na pozadí (SWR) pro případ úpravy souboru na GitHubu
                 loadSongTextNetwork(url, { timeoutMs: 6000, lowPriority: true })
                     .then(freshText => {
                         if (reqId === activeSongRequestId && freshText !== cachedText) {
-                            contentElem.innerHTML = getHighlightedSongHtml(url, freshText);
+                            currentRawSongText = freshText;
+                            contentElem.innerHTML = getFormattedSongHtml(url, freshText);
                             autoFitFont();
                         }
                     })
@@ -1420,13 +1500,13 @@
                 return;
             }
 
-            // 2. První otevření písně (není ještě v keši)
             contentElem.innerHTML = '<span style="color: #888;">Načítám text písně...</span>';
             try {
                 const text = await loadSongTextNetwork(url, { timeoutMs: 5000 });
                 if (reqId !== activeSongRequestId) return;
 
-                contentElem.innerHTML = getHighlightedSongHtml(url, text);
+                currentRawSongText = text;
+                contentElem.innerHTML = getFormattedSongHtml(url, text);
                 contentElem.scrollLeft = 0;
                 autoFitFont();
                 prefetchAdjacentSongs(currentSongIndex, dataSource);
@@ -1459,7 +1539,6 @@
             }
         }
 
-        // Rychlé přizpůsobení písma pomocí binárního půlení (bez 18x překreslování DOMu)
         function autoFitFont() {
             const contentElem = document.getElementById('detail-content');
             const containerWidth = contentElem.clientWidth;
@@ -1542,7 +1621,6 @@
         function startSecretTimer() {
             cancelSecretTimer();
 
-            // Jemné úvodní zavibrování při dotyku
             if (navigator.vibrate) {
                 navigator.vibrate(15);
                 secretPulseInterval = setInterval(() => {
@@ -1552,7 +1630,6 @@
 
             secretTimer = setTimeout(() => {
                 cancelSecretTimer();
-                // Dvojité potvrzovací zavibrování při odemčení
                 if (navigator.vibrate) {
                     navigator.vibrate([40, 60, 80]);
                 }

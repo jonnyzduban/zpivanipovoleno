@@ -371,6 +371,8 @@
             width: 25%;
             cursor: pointer;
             z-index: 1;
+            -webkit-user-select: none;
+            user-select: none;
         }
     </style>
 </head>
@@ -474,6 +476,7 @@
         let currentFontSize = 14;
         let wakeLock = null;
         let secretTimer = null;
+        let secretPulseInterval = null;
         let isInSecretMode = false;
         let currentSongIndex = -1;
         let isAnimating = false;
@@ -924,7 +927,22 @@
         }
 
         function startSecretTimer() {
+            cancelSecretTimer();
+
+            // Jemné úvodní zavibrování při dotyku
+            if (navigator.vibrate) {
+                navigator.vibrate(15);
+                secretPulseInterval = setInterval(() => {
+                    navigator.vibrate(15);
+                }, 400);
+            }
+
             secretTimer = setTimeout(() => {
+                cancelSecretTimer();
+                // Dvojité potvrzovací zavibrování při odemčení
+                if (navigator.vibrate) {
+                    navigator.vibrate([40, 60, 80]);
+                }
                 loadSecretSongs(false);
             }, 1500);
         }
@@ -933,6 +951,10 @@
             if (secretTimer) {
                 clearTimeout(secretTimer);
                 secretTimer = null;
+            }
+            if (secretPulseInterval) {
+                clearInterval(secretPulseInterval);
+                secretPulseInterval = null;
             }
         }
 
@@ -1035,3 +1057,4 @@
     </script>
 </body>
 </html>
+```[cite: 1]

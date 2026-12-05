@@ -268,12 +268,14 @@
             letter-spacing: 0;
             word-spacing: 0;
             white-space: pre;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
             color: var(--text-color);
             margin: 0;
             -webkit-font-smoothing: antialiased;
             flex: 1;
             will-change: transform, opacity;
-            touch-action: pan-y;
+            touch-action: pan-x pan-y;
             transition: transform 0.15s ease-out, opacity 0.15s ease-out;
         }
 
@@ -487,6 +489,7 @@
         // Gesta pro přejetí prstem
         let touchStartX = 0;
         let touchStartY = 0;
+        let touchStartScrollLeft = 0;
 
         // Texty a tlačítka pro přemlouvání u varování
         const noResponses = [
@@ -581,6 +584,7 @@
             contentElem.addEventListener('touchstart', (e) => {
                 touchStartX = e.touches[0].clientX;
                 touchStartY = e.touches[0].clientY;
+                touchStartScrollLeft = contentElem.scrollLeft;
             }, { passive: true });
 
             contentElem.addEventListener('touchend', (e) => {
@@ -591,10 +595,17 @@
                 const diffX = touchEndX - touchStartX;
                 const diffY = touchEndY - touchStartY;
 
+                const movedHorizontallyInsideText = Math.abs(contentElem.scrollLeft - touchStartScrollLeft) > 5;
+                if (movedHorizontallyInsideText) return;
+
+                const maxScrollLeft = contentElem.scrollWidth - contentElem.clientWidth;
+                const isAtRightEdge = maxScrollLeft <= 2 || contentElem.scrollLeft >= maxScrollLeft - 2;
+                const isAtLeftEdge = contentElem.scrollLeft <= 2;
+
                 if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY)) {
-                    if (diffX < 0) {
+                    if (diffX < 0 && isAtRightEdge) {
                         navigateSong(1);
-                    } else {
+                    } else if (diffX > 0 && isAtLeftEdge) {
                         navigateSong(-1);
                     }
                 }
@@ -632,6 +643,7 @@
                 currentSongIndex = nextIndex;
                 document.getElementById('detail-title').innerHTML = `<span style="color: var(--accent-color);">${currentSongIndex + 1}.</span> ${song.formattedName}`;
                 contentElem.innerHTML = highlightChords(newText);
+                contentElem.scrollLeft = 0;
                 autoFitFont();
                 window.scrollTo(0, 0);
 
@@ -816,6 +828,7 @@
             document.getElementById('view-list').style.display = 'none';
             document.getElementById('view-detail').style.display = 'flex';
             document.getElementById('detail-title').innerHTML = `<span style="color: var(--accent-color);">${songNumber}.</span> ${song.formattedName}`;
+            document.getElementById('detail-content').scrollLeft = 0;
             
             await requestWakeLock();
             await openSongContent(song.url);
@@ -836,6 +849,7 @@
                 
                 const text = await response.text();
                 contentElem.innerHTML = highlightChords(text);
+                contentElem.scrollLeft = 0;
                 
                 setTimeout(autoFitFont, 20);
             } catch (err) {

@@ -117,8 +117,8 @@
         }
 
         .btn-lyrics-only.active {
-            background-color: var(--accent-color);
-            color: #000000;
+            background-color: var(--card-bg);
+            color: var(--text-color);
         }
 
         /* Vyhledávání a Seznam */
@@ -510,7 +510,7 @@
         <header id="main-header">
             <div id="header-title" class="header-title" onclick="goHome()">🔥 Zpívání povoleno 2.0</div>
             <div class="header-controls">
-                <button class="btn-theme btn-lyrics-only" id="btn-lyrics-only" onclick="toggleLyricsOnly(event)" title="Režim jen text / skrýt akordy">🎤</button>
+                <button class="btn-theme btn-lyrics-only" id="btn-lyrics-only" onclick="toggleLyricsOnly(event)" title="Režim jen text / skrýt akordy">🎸</button>
                 <button class="btn-theme" id="btn-theme" onclick="toggleTheme(event)" title="Přepnout motiv">☀️</button>
             </div>
         </header>
@@ -742,8 +742,8 @@
             const btn = document.getElementById('btn-lyrics-only');
             if (btn) {
                 btn.classList.toggle('active', isLyricsOnlyMode);
-                btn.innerText = isLyricsOnlyMode ? '🎸' : '🎤';
-                btn.title = isLyricsOnlyMode ? 'Zobrazit akordy' : 'Režim jen text / skrýt akordy';
+                btn.innerText = isLyricsOnlyMode ? '🎤' : '🎸';
+                btn.title = isLyricsOnlyMode ? 'Jen text (kliknutím zobrazíš akordy)' : 'Akordy zapnuty (kliknutím skryješ akordy)';
             }
             if (isLyricsOnlyMode) {
                 hideChordDiagram();

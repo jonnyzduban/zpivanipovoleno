@@ -6,6 +6,8 @@
     <title>🔥 Zpívání povoleno 2.0</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://api.github.com" crossorigin>
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 
     <style>
@@ -168,6 +170,8 @@
             user-select: none;
             touch-action: manipulation;
             line-height: 1.2;
+            content-visibility: auto;
+            contain-intrinsic-size: 28px;
         }
 
         .song-item:active {
@@ -276,7 +280,7 @@
             flex: 1;
             will-change: transform, opacity;
             touch-action: pan-x pan-y;
-            transition: transform 0.15s ease-out, opacity 0.15s ease-out;
+            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease-out;
         }
 
         .chord {
@@ -568,6 +572,15 @@
         let currentSongIndex = -1;
         let isAnimating = false;
         let activeChordElement = null;
+        let activeSongRequestId = 0;
+
+        // Rychlá paměťová + offline keš pro texty a HTML písní
+        const songTextCache = new Map();
+        const highlightedHtmlCache = new Map();
+        const inflightSongFetches = new Map();
+        const TEXT_CACHE_PREFIX = 'song_txt_v1:';
+        const MAX_STORED_SONGS = 180;
+        let backgroundPrefetchStarted = false;
         
         let clickCount = 0;
         let clickTimer = null;
@@ -699,6 +712,154 @@
         ];
 
         let noClickCount = 0;
+
+        // --- RYCHLÁ KEŠ A OFFLINE ÚLOŽIŠTĚ ---
+        function getCachedSongText(url) {
+            if (!url) return null;
+            if (songTextCache.has(url)) {
+                return songTextCache.get(url);
+            }
+            try {
+                const stored = localStorage.getItem(TEXT_CACHE_PREFIX + url);
+                if (stored !== null) {
+                    songTextCache.set(url, stored);
+                    return stored;
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        function setCachedSongText(url, text) {
+            if (!url || typeof text !== 'string') return;
+            const prev = songTextCache.get(url);
+            songTextCache.set(url, text);
+            if (prev !== text) {
+                highlightedHtmlCache.delete(url);
+            }
+            try {
+                localStorage.setItem(TEXT_CACHE_PREFIX + url, text);
+            } catch (e) {
+                // Pokud je plné localStorage, uvolníme starší položky a zkusíme znovu
+                pruneStoredSongs();
+                try {
+                    localStorage.setItem(TEXT_CACHE_PREFIX + url, text);
+                } catch (e2) {}
+            }
+        }
+
+        function pruneStoredSongs() {
+            try {
+                const keys = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith(TEXT_CACHE_PREFIX)) keys.push(k);
+                }
+                if (keys.length > MAX_STORED_SONGS / 2) {
+                    const toRemove = Math.ceil(keys.length / 2);
+                    for (let i = 0; i < toRemove; i++) {
+                        localStorage.removeItem(keys[i]);
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function getHighlightedSongHtml(url, text) {
+            if (highlightedHtmlCache.has(url)) {
+                return highlightedHtmlCache.get(url);
+            }
+            const html = highlightChords(text);
+            highlightedHtmlCache.set(url, html);
+            return html;
+        }
+
+        async function fetchWithTimeout(url, timeoutMs = 5000, lowPriority = false) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const options = { signal: controller.signal };
+                if (lowPriority) options.priority = 'low';
+                const response = await fetch(url, options);
+                clearTimeout(timeoutId);
+                return response;
+            } catch (err) {
+                clearTimeout(timeoutId);
+                throw err;
+            }
+        }
+
+        // Stáhne text písně (s deduplikací souběžných dotazů a uložením do keše)
+        function loadSongTextNetwork(url, { timeoutMs = 5000, lowPriority = false } = {}) {
+            if (inflightSongFetches.has(url)) {
+                return inflightSongFetches.get(url);
+            }
+
+            const targetUrl = url.startsWith('http') ? url : encodeURIComponent(url);
+            const promise = (async () => {
+                try {
+                    const response = await fetchWithTimeout(targetUrl, timeoutMs, lowPriority);
+                    if (!response.ok) throw new Error('Soubor nelze stáhnout');
+                    const text = await response.text();
+                    setCachedSongText(url, text);
+                    return text;
+                } finally {
+                    inflightSongFetches.delete(url);
+                }
+            })();
+
+            inflightSongFetches.set(url, promise);
+            return promise;
+        }
+
+        // Přednačte sousední písně pro okamžité listování
+        function prefetchAdjacentSongs(index, sourceList) {
+            if (!sourceList || sourceList.length <= 1 || index < 0) return;
+            const prevIdx = (index - 1 + sourceList.length) % sourceList.length;
+            const nextIdx = (index + 1) % sourceList.length;
+
+            [sourceList[nextIdx], sourceList[prevIdx]].forEach(song => {
+                if (song && song.url && !getCachedSongText(song.url)) {
+                    loadSongTextNetwork(song.url, { timeoutMs: 6000, lowPriority: true }).catch(() => {});
+                }
+            });
+        }
+
+        // Postupné offline předstažení celého seznamu na pozadí bez zatížení UI
+        function startBackgroundOfflineSync(songs) {
+            if (backgroundPrefetchStarted || !songs || songs.length === 0) return;
+            backgroundPrefetchStarted = true;
+
+            const queue = songs.filter(s => s && s.url && !getCachedSongText(s.url));
+            if (queue.length === 0) return;
+
+            let cursor = 0;
+            const concurrency = 3;
+
+            const worker = async () => {
+                while (cursor < queue.length) {
+                    const song = queue[cursor++];
+                    if (!song || getCachedSongText(song.url)) continue;
+                    try {
+                        await loadSongTextNetwork(song.url, { timeoutMs: 6000, lowPriority: true });
+                    } catch (e) {
+                        // Na špatném internetu přerušíme hromadné stahování, ať nezahlcujeme linku
+                        break;
+                    }
+                    await new Promise(r => setTimeout(r, 120));
+                }
+            };
+
+            const kickOff = () => {
+                for (let i = 0; i < concurrency; i++) {
+                    worker();
+                }
+            };
+
+            if ('requestIdleCallback' in window) {
+                requestIdleCallback(kickOff, { timeout: 2500 });
+            } else {
+                setTimeout(kickOff, 1200);
+            }
+        }
 
         function checkAgeGate() {
             const today = new Date().toISOString().split('T')[0];
@@ -900,6 +1061,14 @@
                 try {
                     allSongs = JSON.parse(cachedSongs);
                     renderSongList(allSongs);
+                    startBackgroundOfflineSync(allSongs);
+                } catch (e) {}
+            }
+
+            const cachedSecret = localStorage.getItem('cached_secret_songs');
+            if (cachedSecret) {
+                try {
+                    secretSongs = JSON.parse(cachedSecret);
                 } catch (e) {}
             }
 
@@ -982,55 +1151,67 @@
 
         async function navigateSong(direction) {
             if (isAnimating) return;
+            const dataSource = isInSecretMode ? secretSongs : allSongs;
+            if (!dataSource || dataSource.length === 0) return;
+
             isAnimating = true;
             hideChordDiagram();
 
             const contentElem = document.getElementById('detail-content');
-            const dataSource = isInSecretMode ? secretSongs : allSongs;
-            
             const nextIndex = (currentSongIndex + direction + dataSource.length) % dataSource.length;
             const song = dataSource[nextIndex];
+            const reqId = ++activeSongRequestId;
 
-            let newText = "";
-            try {
-                const targetUrl = song.url.startsWith('http') ? song.url : encodeURIComponent(song.url);
-                const response = await fetch(targetUrl);
-                if (response.ok) {
-                    newText = await response.text();
-                } else {
-                    newText = "⚠️ Písničku se nepodařilo načíst.";
+            // Zkusí vzít text okamžitě z keše, nebo ho stáhnout ze sítě
+            let newText = getCachedSongText(song.url);
+            if (newText === null) {
+                try {
+                    newText = await loadSongTextNetwork(song.url, { timeoutMs: 5000 });
+                } catch (err) {
+                    newText = err.name === 'AbortError'
+                        ? "⚠️ Pomalé připojení. Písničku se nepodařilo načíst."
+                        : "⚠️ Chyba při načítání písně.";
                 }
-            } catch (err) {
-                newText = "⚠️ Chyba při načítání písně.";
+            } else {
+                // Na pozadí tiše zaktualizuje keš pro příště
+                loadSongTextNetwork(song.url, { timeoutMs: 6000, lowPriority: true }).catch(() => {});
+            }
+
+            if (reqId !== activeSongRequestId) {
+                isAnimating = false;
+                return;
             }
 
             contentElem.style.transition = 'transform 0.10s ease-in, opacity 0.10s ease-in';
-            contentElem.style.transform = `translateX(${direction === 1 ? '-80px' : '80px'})`;
+            contentElem.style.transform = `translateX(${direction === 1 ? '-70px' : '70px'})`;
             contentElem.style.opacity = '0';
 
             setTimeout(() => {
                 currentSongIndex = nextIndex;
                 document.getElementById('detail-title').innerHTML = `<span style="color: var(--accent-color);">${currentSongIndex + 1}.</span> ${song.formattedName}`;
-                contentElem.innerHTML = highlightChords(newText);
+                contentElem.innerHTML = newText.startsWith('⚠️')
+                    ? newText
+                    : getHighlightedSongHtml(song.url, newText);
                 contentElem.scrollLeft = 0;
                 autoFitFont();
                 window.scrollTo(0, 0);
 
                 contentElem.style.transition = 'none';
-                contentElem.style.transform = `translateX(${direction === 1 ? '80px' : '-80px'})`;
+                contentElem.style.transform = `translateX(${direction === 1 ? '70px' : '-70px'})`;
 
                 requestAnimationFrame(() => {
                     requestAnimationFrame(() => {
-                        contentElem.style.transition = 'transform 0.15s ease-out, opacity 0.15s ease-out';
+                        contentElem.style.transition = 'transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease-out';
                         contentElem.style.transform = 'translateX(0)';
                         contentElem.style.opacity = '1';
 
                         setTimeout(() => {
                             isAnimating = false;
-                        }, 150);
+                            prefetchAdjacentSongs(currentSongIndex, dataSource);
+                        }, 140);
                     });
                 });
-            }, 100);
+            }, 95);
         }
 
         function toggleStageMode() {
@@ -1080,7 +1261,7 @@
                     const repo = pathParts[0] || '';
                     const apiUrl = `https://api.github.com/repos/${user}/${repo}/contents/`;
 
-                    const response = await fetch(apiUrl);
+                    const response = await fetchWithTimeout(apiUrl, 6000);
                     if (response.ok) {
                         const files = await response.json();
                         songs = files
@@ -1094,7 +1275,7 @@
                 }
 
                 if (songs.length === 0) {
-                    const res = await fetch('songs.json').catch(() => null);
+                    const res = await fetchWithTimeout('songs.json', 5000).catch(() => null);
                     if (res && res.ok) {
                         const fileNames = await res.json();
                         songs = fileNames.map(name => ({
@@ -1107,11 +1288,16 @@
 
                 if (songs.length > 0) {
                     songs.sort((a, b) => a.rawName.localeCompare(b.rawName, 'cs', { sensitivity: 'base' }));
+                    const serialized = JSON.stringify(songs);
+                    const changed = localStorage.getItem('cached_songs') !== serialized;
                     allSongs = songs;
-                    localStorage.setItem('cached_songs', JSON.stringify(songs));
-                    if (!isInSecretMode && window.location.hash !== '#detail') {
+                    if (changed) {
+                        localStorage.setItem('cached_songs', serialized);
+                    }
+                    if (!isInSecretMode && window.location.hash !== '#detail' && (changed || listContainer.children.length !== songs.length)) {
                         renderSongList(allSongs);
                     }
+                    startBackgroundOfflineSync(allSongs);
                 } else if (allSongs.length === 0) {
                     listContainer.innerHTML = '<div style="text-align:center; padding:20px;">Žádné písně nenalezeny.</div>';
                 }
@@ -1143,14 +1329,17 @@
         function renderSongList(songs) {
             currentFilteredSongs = songs;
             const listContainer = document.getElementById('song-list');
-            if (songs.length === 0) return;
+            if (songs.length === 0) {
+                listContainer.innerHTML = '';
+                return;
+            }
             
             const borderColor = isInSecretMode ? 'var(--accent-color)' : 'var(--border-color)';
             const dataSource = isInSecretMode ? secretSongs : allSongs;
+            const indexByUrl = new Map(dataSource.map((s, idx) => [s.url, idx + 1]));
             
             listContainer.innerHTML = songs.map((song, index) => {
-                const realIndex = dataSource.findIndex(s => s.url === song.url);
-                const displayNumber = realIndex !== -1 ? realIndex + 1 : index + 1;
+                const displayNumber = indexByUrl.get(song.url) || (index + 1);
 
                 return `
                     <div class="song-item" onclick="openSongByIndex(${index})" style="border-color: ${borderColor};">
@@ -1201,30 +1390,48 @@
             document.getElementById('detail-title').innerHTML = `<span style="color: var(--accent-color);">${songNumber}.</span> ${song.formattedName}`;
             document.getElementById('detail-content').scrollLeft = 0;
             
-            await requestWakeLock();
+            requestWakeLock();
             await openSongContent(song.url);
         }
 
         async function openSongContent(url) {
             const contentElem = document.getElementById('detail-content');
-            
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 2000);
+            const reqId = ++activeSongRequestId;
+            const dataSource = isInSecretMode ? secretSongs : allSongs;
 
-            try {
-                const targetUrl = url.startsWith('http') ? url : encodeURIComponent(url);
-                const response = await fetch(targetUrl, { signal: controller.signal });
-                clearTimeout(timeoutId);
-                
-                if (!response.ok) throw new Error("Soubor nelze stáhnout");
-                
-                const text = await response.text();
-                contentElem.innerHTML = highlightChords(text);
+            // 1. Pokud už píseň máme v paměti nebo localStorage, zobrazíme ji OKAMŽITĚ
+            const cachedText = getCachedSongText(url);
+            if (cachedText !== null) {
+                contentElem.innerHTML = getHighlightedSongHtml(url, cachedText);
                 contentElem.scrollLeft = 0;
-                
-                setTimeout(autoFitFont, 20);
+                autoFitFont();
+                window.scrollTo(0, 0);
+                prefetchAdjacentSongs(currentSongIndex, dataSource);
+
+                // Tichá aktualizace na pozadí (SWR) pro případ úpravy souboru na GitHubu
+                loadSongTextNetwork(url, { timeoutMs: 6000, lowPriority: true })
+                    .then(freshText => {
+                        if (reqId === activeSongRequestId && freshText !== cachedText) {
+                            contentElem.innerHTML = getHighlightedSongHtml(url, freshText);
+                            autoFitFont();
+                        }
+                    })
+                    .catch(() => {});
+                return;
+            }
+
+            // 2. První otevření písně (není ještě v keši)
+            contentElem.innerHTML = '<span style="color: #888;">Načítám text písně...</span>';
+            try {
+                const text = await loadSongTextNetwork(url, { timeoutMs: 5000 });
+                if (reqId !== activeSongRequestId) return;
+
+                contentElem.innerHTML = getHighlightedSongHtml(url, text);
+                contentElem.scrollLeft = 0;
+                autoFitFont();
+                prefetchAdjacentSongs(currentSongIndex, dataSource);
             } catch (err) {
-                clearTimeout(timeoutId);
+                if (reqId !== activeSongRequestId) return;
                 if (err.name === 'AbortError') {
                     contentElem.innerText = "⚠️ Pomalé připojení. Písničku se nepodařilo načíst.";
                 } else {
@@ -1252,17 +1459,35 @@
             }
         }
 
+        // Rychlé přizpůsobení písma pomocí binárního půlení (bez 18x překreslování DOMu)
         function autoFitFont() {
             const contentElem = document.getElementById('detail-content');
-            let size = 16;
-            contentElem.style.fontSize = size + 'px';
             const containerWidth = contentElem.clientWidth;
-            
-            while (contentElem.scrollWidth > containerWidth && size > 7) {
-                size -= 0.5;
-                contentElem.style.fontSize = size + 'px';
+            if (!containerWidth) return;
+
+            contentElem.style.fontSize = '16px';
+            if (contentElem.scrollWidth <= containerWidth) {
+                currentFontSize = 16;
+                return;
             }
-            currentFontSize = size;
+
+            let low = 7;
+            let high = 16;
+            let best = 7;
+
+            while (high - low >= 0.5) {
+                const mid = Math.round(((low + high) / 2) * 2) / 2;
+                contentElem.style.fontSize = mid + 'px';
+                if (contentElem.scrollWidth <= containerWidth) {
+                    best = mid;
+                    low = mid + 0.5;
+                } else {
+                    high = mid - 0.5;
+                }
+            }
+
+            contentElem.style.fontSize = best + 'px';
+            currentFontSize = best;
         }
 
         function changeFontSize(delta) {
@@ -1363,7 +1588,7 @@
             } else {
                 renderSongList(secretSongs);
                 document.getElementById('search').value = '';
-                return;
+                if (!isInitialLoad) window.scrollTo(0, 0);
             }
             
             try {
@@ -1376,7 +1601,7 @@
                     const repo = pathParts[0] || '';
                     const apiUrl = `https://api.github.com/repos/${user}/${repo}/contents/secret`;
 
-                    const response = await fetch(apiUrl);
+                    const response = await fetchWithTimeout(apiUrl, 6000);
                     if (response.ok) {
                         const files = await response.json();
                         songs = files
@@ -1392,16 +1617,23 @@
                 if (songs.length > 0) {
                     songs.sort((a, b) => a.rawName.localeCompare(b.rawName, 'cs', { sensitivity: 'base' }));
                     secretSongs = songs;
-                    renderSongList(secretSongs);
-                    document.getElementById('search').value = '';
-                    if (!isInitialLoad) {
-                        window.scrollTo(0, 0);
+                    try {
+                        localStorage.setItem('cached_secret_songs', JSON.stringify(songs));
+                    } catch (e) {}
+                    if (isInSecretMode && window.location.hash !== '#detail') {
+                        renderSongList(secretSongs);
+                        document.getElementById('search').value = '';
+                        if (!isInitialLoad) {
+                            window.scrollTo(0, 0);
+                        }
                     }
-                } else {
+                } else if (secretSongs.length === 0) {
                     listContainer.innerHTML = '<div style="text-align:center; padding:20px;">Žádné tajné písně nenalezeny.</div>';
                 }
             } catch (err) {
-                listContainer.innerHTML = '<div style="text-align:center; padding:20px;">Chyba při načítání tajných písní.</div>';
+                if (secretSongs.length === 0) {
+                    listContainer.innerHTML = '<div style="text-align:center; padding:20px;">Chyba při načítání tajných písní.</div>';
+                }
             }
         }
 

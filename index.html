@@ -469,6 +469,7 @@
             z-index: 1;
             -webkit-user-select: none;
             user-select: none;
+            touch-action: none;
             overflow: visible;
         }
 
@@ -483,10 +484,10 @@
         .water-wave {
             position: absolute;
             border-radius: 50%;
-            transform: translate(-50%, -50%) scale(0.12);
+            transform: translate(-50%, -50%) scale(0.15);
             pointer-events: none;
             will-change: transform, opacity;
-            animation: waterSurfaceWave var(--wave-duration, 900ms) cubic-bezier(0.18, 0.72, 0.32, 1) forwards;
+            animation: waterSurfaceWave var(--wave-duration, 750ms) cubic-bezier(0.16, 0.78, 0.3, 1) forwards;
         }
 
         .water-wave::before {
@@ -494,22 +495,22 @@
             position: absolute;
             inset: 0;
             border-radius: 50%;
-            border: var(--wave-ring-width, 2px) solid rgba(255, 175, 55, var(--wave-opacity, 0.75));
+            border: var(--wave-ring-width, 2px) solid rgba(255, 178, 55, var(--wave-opacity, 0.85));
             box-shadow:
-                0 0 calc(6px + var(--wave-intensity, 0.2) * 18px) rgba(255, 152, 0, calc(0.15 + var(--wave-intensity, 0.2) * 0.45)),
-                inset 0 0 calc(4px + var(--wave-intensity, 0.2) * 14px) rgba(255, 210, 120, calc(0.12 + var(--wave-intensity, 0.2) * 0.35));
+                0 0 calc(8px + var(--wave-intensity, 0.2) * 20px) rgba(255, 152, 0, calc(0.2 + var(--wave-intensity, 0.2) * 0.5)),
+                inset 0 0 calc(5px + var(--wave-intensity, 0.2) * 16px) rgba(255, 215, 125, calc(0.15 + var(--wave-intensity, 0.2) * 0.4));
         }
 
         @keyframes waterSurfaceWave {
             0% {
-                transform: translate(-50%, -50%) scale(0.12);
-                opacity: 0.95;
+                transform: translate(-50%, -50%) scale(0.15);
+                opacity: 0.98;
             }
             65% {
-                opacity: calc(0.45 + var(--wave-intensity, 0.2) * 0.35);
+                opacity: calc(0.55 + var(--wave-intensity, 0.2) * 0.35);
             }
             100% {
-                transform: translate(-50%, -50%) scale(var(--wave-max-scale, 2.4));
+                transform: translate(-50%, -50%) scale(var(--wave-max-scale, 2.5));
                 opacity: 0;
             }
         }
@@ -519,15 +520,15 @@
             position: absolute;
             right: 18%;
             top: 50%;
-            width: calc(36px + var(--ripple-power, 0) * 34px);
-            height: calc(36px + var(--ripple-power, 0) * 34px);
-            transform: translate(50%, -50%) scale(calc(0.9 + var(--ripple-power, 0) * 0.35));
+            width: calc(40px + var(--ripple-power, 0) * 38px);
+            height: calc(40px + var(--ripple-power, 0) * 38px);
+            transform: translate(50%, -50%) scale(calc(0.95 + var(--ripple-power, 0) * 0.4));
             border-radius: 50%;
             background: radial-gradient(
                 circle,
-                rgba(255, 195, 90, calc(0.22 + var(--ripple-power, 0) * 0.45)) 0%,
-                rgba(255, 152, 0, calc(0.10 + var(--ripple-power, 0) * 0.25)) 55%,
-                rgba(255, 152, 0, 0) 75%
+                rgba(255, 198, 95, calc(0.32 + var(--ripple-power, 0) * 0.48)) 0%,
+                rgba(255, 152, 0, calc(0.14 + var(--ripple-power, 0) * 0.28)) 55%,
+                rgba(255, 152, 0, 0) 76%
             );
             pointer-events: none;
         }
@@ -651,6 +652,7 @@
         let secretTimer = null;
         let secretPulseTimeout = null;
         let secretTouchPoint = null;
+        let secretHoldActive = false;
         let isInSecretMode = false;
         let isLyricsOnlyMode = false;
         let currentSongIndex = -1;
@@ -658,7 +660,7 @@
         let activeChordElement = null;
         let activeSongRequestId = 0;
 
-        const SECRET_HOLD_DURATION_MS = 3000;
+        const SECRET_HOLD_DURATION_MS = 2000;
 
         // Rychlá paměťová + offline keš pro texty a HTML písní
         const songTextCache = new Map();
@@ -1661,6 +1663,12 @@
                     y: event.touches[0].clientY
                 };
             }
+            if (event && event.changedTouches && event.changedTouches.length > 0) {
+                return {
+                    x: event.changedTouches[0].clientX,
+                    y: event.changedTouches[0].clientY
+                };
+            }
             if (event && typeof event.clientX === 'number' && typeof event.clientY === 'number' && (event.clientX !== 0 || event.clientY !== 0)) {
                 return { x: event.clientX, y: event.clientY };
             }
@@ -1681,11 +1689,11 @@
             const wave = document.createElement('span');
             wave.className = 'water-wave';
 
-            const baseSize = Math.round(52 + intensity * 38);
-            const maxScale = (2.1 + intensity * 2.1).toFixed(2);
-            const ringWidth = (1.6 + intensity * 3.4).toFixed(1) + 'px';
-            const waveOpacity = (0.48 + intensity * 0.45).toFixed(2);
-            const durationMs = Math.round(950 - intensity * 430) + 'ms';
+            const baseSize = Math.round(54 + intensity * 40);
+            const maxScale = (2.15 + intensity * 2.25).toFixed(2);
+            const ringWidth = (1.8 + intensity * 3.5).toFixed(1) + 'px';
+            const waveOpacity = (0.55 + intensity * 0.42).toFixed(2);
+            const durationMs = Math.round(780 - intensity * 340) + 'ms';
 
             wave.style.left = `${Math.round(point.x)}px`;
             wave.style.top = `${Math.round(point.y)}px`;
@@ -1700,7 +1708,7 @@
             layer.appendChild(wave);
             setTimeout(() => {
                 if (wave.parentNode) wave.parentNode.removeChild(wave);
-            }, 1050);
+            }, 860);
         }
 
         function setSecretRipplePower(intensity) {
@@ -1718,44 +1726,68 @@
             }
         }
 
+        function triggerImmediateVibrationPulse(pulseMs, nextIntervalMs) {
+            if (!navigator.vibrate) return;
+            try {
+                // Posíláme sérii krátkých sub-impulzů tak, aby vibrace běžela souvisle
+                // po celou dobu držení i na zařízeních, která ignorují přepisování jednoho čísla.
+                const step = Math.max(18, Math.min(45, nextIntervalMs));
+                const pattern = [];
+                let remaining = pulseMs;
+                while (remaining > 0) {
+                    const onLen = Math.min(remaining, Math.max(14, step - 6));
+                    pattern.push(onLen);
+                    remaining -= onLen;
+                    if (remaining > 0) {
+                        const offLen = Math.min(remaining, 6);
+                        pattern.push(offLen);
+                        remaining -= offLen;
+                    }
+                }
+                navigator.vibrate(pattern);
+            } catch (e) {}
+        }
+
         function startSecretTimer(event) {
+            if (secretHoldActive) return;
             cancelSecretTimer();
 
+            secretHoldActive = true;
             secretTouchPoint = resolveSecretOrigin(event);
             const holdStartedAt = performance.now();
-            let activeHoldSession = true;
+
+            // Okamžitý vizuální efekt hladiny v prvním možném snímku
+            setSecretRipplePower(0.05);
+            requestAnimationFrame(() => {
+                if (!secretHoldActive) return;
+                spawnWaterWave(secretTouchPoint, 0.05);
+            });
+            triggerImmediateVibrationPulse(90, 220);
 
             const stepVibrationAndWave = () => {
-                if (!activeHoldSession || !secretTimer) return;
+                if (!secretHoldActive) return;
                 const elapsed = performance.now() - holdStartedAt;
                 const progress = Math.min(1, Math.max(0, elapsed / SECRET_HOLD_DURATION_MS));
-                // Kvadratická křivka: na začátku pomalý náběh, ke konci prudké zrychlení i síla
                 const eased = progress * progress;
 
-                // Interval zkracujeme z 320 ms na 68 ms a pulz protahujeme z 55 ms na 160 ms,
-                // aby vibrace běžely souvisle po celou dobu držení s narůstající intenzitou.
-                const nextIntervalMs = Math.round(320 - eased * 252);
-                const pulseMs = Math.round(55 + eased * 105);
+                // Postupné zrychlování intervalu (220 ms -> 55 ms) a rostoucí délka vibrace (90 ms -> 220 ms)
+                const nextIntervalMs = Math.round(220 - eased * 165);
+                const pulseMs = Math.round(90 + eased * 130);
 
                 setSecretRipplePower(eased);
                 spawnWaterWave(secretTouchPoint, eased);
-
-                if (navigator.vibrate) {
-                    try {
-                        navigator.vibrate(pulseMs);
-                    } catch (e) {}
-                }
+                triggerImmediateVibrationPulse(pulseMs, nextIntervalMs);
 
                 const remainingMs = SECRET_HOLD_DURATION_MS - (performance.now() - holdStartedAt);
-                if (remainingMs > 30) {
-                    secretPulseTimeout = setTimeout(stepVibrationAndWave, Math.min(nextIntervalMs, remainingMs - 20));
+                if (remainingMs > 20) {
+                    secretPulseTimeout = setTimeout(stepVibrationAndWave, Math.min(nextIntervalMs, remainingMs - 10));
                 }
             };
 
-            stepVibrationAndWave();
+            secretPulseTimeout = setTimeout(stepVibrationAndWave, 180);
 
             secretTimer = setTimeout(() => {
-                activeHoldSession = false;
+                secretHoldActive = false;
                 if (secretPulseTimeout) {
                     clearTimeout(secretPulseTimeout);
                     secretPulseTimeout = null;
@@ -1764,23 +1796,24 @@
 
                 setSecretRipplePower(1);
                 spawnWaterWave(secretTouchPoint, 1);
-                setTimeout(() => spawnWaterWave(secretTouchPoint, 1), 85);
+                setTimeout(() => spawnWaterWave(secretTouchPoint, 1), 70);
 
                 if (navigator.vibrate) {
                     try {
-                        navigator.vibrate([120, 20, 150, 20, 220]);
+                        navigator.vibrate([160, 20, 200, 20, 280]);
                     } catch (e) {}
                 }
 
                 setTimeout(() => {
                     clearSecretRippleVisuals();
-                }, 420);
+                }, 380);
 
                 loadSecretSongs(false);
             }, SECRET_HOLD_DURATION_MS);
         }
 
         function cancelSecretTimer() {
+            secretHoldActive = false;
             if (secretTimer) {
                 clearTimeout(secretTimer);
                 secretTimer = null;

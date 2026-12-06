@@ -469,10 +469,73 @@
             z-index: 1;
             -webkit-user-select: none;
             user-select: none;
+            overflow: visible;
+        }
+
+        .water-ripple-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 4500;
+            overflow: hidden;
+        }
+
+        .water-wave {
+            position: absolute;
+            border-radius: 50%;
+            transform: translate(-50%, -50%) scale(0.12);
+            pointer-events: none;
+            will-change: transform, opacity;
+            animation: waterSurfaceWave var(--wave-duration, 900ms) cubic-bezier(0.18, 0.72, 0.32, 1) forwards;
+        }
+
+        .water-wave::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: var(--wave-ring-width, 2px) solid rgba(255, 175, 55, var(--wave-opacity, 0.75));
+            box-shadow:
+                0 0 calc(6px + var(--wave-intensity, 0.2) * 18px) rgba(255, 152, 0, calc(0.15 + var(--wave-intensity, 0.2) * 0.45)),
+                inset 0 0 calc(4px + var(--wave-intensity, 0.2) * 14px) rgba(255, 210, 120, calc(0.12 + var(--wave-intensity, 0.2) * 0.35));
+        }
+
+        @keyframes waterSurfaceWave {
+            0% {
+                transform: translate(-50%, -50%) scale(0.12);
+                opacity: 0.95;
+            }
+            65% {
+                opacity: calc(0.45 + var(--wave-intensity, 0.2) * 0.35);
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(var(--wave-max-scale, 2.4));
+                opacity: 0;
+            }
+        }
+
+        .secret-trigger-area.rippling::after {
+            content: "";
+            position: absolute;
+            right: 18%;
+            top: 50%;
+            width: calc(36px + var(--ripple-power, 0) * 34px);
+            height: calc(36px + var(--ripple-power, 0) * 34px);
+            transform: translate(50%, -50%) scale(calc(0.9 + var(--ripple-power, 0) * 0.35));
+            border-radius: 50%;
+            background: radial-gradient(
+                circle,
+                rgba(255, 195, 90, calc(0.22 + var(--ripple-power, 0) * 0.45)) 0%,
+                rgba(255, 152, 0, calc(0.10 + var(--ripple-power, 0) * 0.25)) 55%,
+                rgba(255, 152, 0, 0) 75%
+            );
+            pointer-events: none;
         }
     </style>
 </head>
 <body>
+
+    <div id="water-ripple-layer" class="water-ripple-layer"></div>
 
     <!-- POP-UP VAROVÁNÍ (1x ZA DEN) -->
     <div id="age-gate-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
@@ -568,11 +631,14 @@
             </a>
         </div>
         
-        <div class="secret-trigger-area"
-             onmousedown="startSecretTimer()"
+        <div id="secret-trigger-area"
+             class="secret-trigger-area"
+             onmousedown="startSecretTimer(event)"
              onmouseup="cancelSecretTimer()"
-             ontouchstart="startSecretTimer()"
-             ontouchend="cancelSecretTimer()">
+             onmouseleave="cancelSecretTimer()"
+             ontouchstart="startSecretTimer(event)"
+             ontouchend="cancelSecretTimer()"
+             ontouchcancel="cancelSecretTimer()">
         </div>
     </footer>
 
@@ -584,6 +650,7 @@
         let wakeLock = null;
         let secretTimer = null;
         let secretPulseTimeout = null;
+        let secretTouchPoint = null;
         let isInSecretMode = false;
         let isLyricsOnlyMode = false;
         let currentSongIndex = -1;
@@ -1586,37 +1653,129 @@
             }).join('');
         }
 
-        function startSecretTimer() {
+        function resolveSecretOrigin(event) {
+            const area = document.getElementById('secret-trigger-area');
+            if (event && event.touches && event.touches.length > 0) {
+                return {
+                    x: event.touches[0].clientX,
+                    y: event.touches[0].clientY
+                };
+            }
+            if (event && typeof event.clientX === 'number' && typeof event.clientY === 'number' && (event.clientX !== 0 || event.clientY !== 0)) {
+                return { x: event.clientX, y: event.clientY };
+            }
+            if (area) {
+                const rect = area.getBoundingClientRect();
+                return {
+                    x: rect.left + rect.width * 0.65,
+                    y: rect.top + rect.height * 0.5
+                };
+            }
+            return { x: window.innerWidth * 0.88, y: window.innerHeight - 24 };
+        }
+
+        function spawnWaterWave(point, intensity) {
+            const layer = document.getElementById('water-ripple-layer');
+            if (!layer || !point) return;
+
+            const wave = document.createElement('span');
+            wave.className = 'water-wave';
+
+            const baseSize = Math.round(52 + intensity * 38);
+            const maxScale = (2.1 + intensity * 2.1).toFixed(2);
+            const ringWidth = (1.6 + intensity * 3.4).toFixed(1) + 'px';
+            const waveOpacity = (0.48 + intensity * 0.45).toFixed(2);
+            const durationMs = Math.round(950 - intensity * 430) + 'ms';
+
+            wave.style.left = `${Math.round(point.x)}px`;
+            wave.style.top = `${Math.round(point.y)}px`;
+            wave.style.width = `${baseSize}px`;
+            wave.style.height = `${baseSize}px`;
+            wave.style.setProperty('--wave-max-scale', maxScale);
+            wave.style.setProperty('--wave-ring-width', ringWidth);
+            wave.style.setProperty('--wave-opacity', waveOpacity);
+            wave.style.setProperty('--wave-intensity', intensity.toFixed(2));
+            wave.style.setProperty('--wave-duration', durationMs);
+
+            layer.appendChild(wave);
+            setTimeout(() => {
+                if (wave.parentNode) wave.parentNode.removeChild(wave);
+            }, 1050);
+        }
+
+        function setSecretRipplePower(intensity) {
+            const area = document.getElementById('secret-trigger-area');
+            if (!area) return;
+            area.classList.add('rippling');
+            area.style.setProperty('--ripple-power', intensity.toFixed(2));
+        }
+
+        function clearSecretRippleVisuals() {
+            const area = document.getElementById('secret-trigger-area');
+            if (area) {
+                area.classList.remove('rippling');
+                area.style.removeProperty('--ripple-power');
+            }
+        }
+
+        function startSecretTimer(event) {
             cancelSecretTimer();
 
+            secretTouchPoint = resolveSecretOrigin(event);
             const holdStartedAt = performance.now();
+            let activeHoldSession = true;
 
-            const stepVibration = () => {
-                if (!secretTimer) return;
+            const stepVibrationAndWave = () => {
+                if (!activeHoldSession || !secretTimer) return;
                 const elapsed = performance.now() - holdStartedAt;
                 const progress = Math.min(1, Math.max(0, elapsed / SECRET_HOLD_DURATION_MS));
+                // Kvadratická křivka: na začátku pomalý náběh, ke konci prudké zrychlení i síla
                 const eased = progress * progress;
 
-                // Postupné zkracování pauzy (450 ms -> 90 ms) a prodlužování pulzu (12 ms -> 55 ms)
-                const nextIntervalMs = Math.round(450 - eased * 360);
-                const pulseMs = Math.round(12 + eased * 43);
+                // Interval zkracujeme z 320 ms na 68 ms a pulz protahujeme z 55 ms na 160 ms,
+                // aby vibrace běžely souvisle po celou dobu držení s narůstající intenzitou.
+                const nextIntervalMs = Math.round(320 - eased * 252);
+                const pulseMs = Math.round(55 + eased * 105);
+
+                setSecretRipplePower(eased);
+                spawnWaterWave(secretTouchPoint, eased);
 
                 if (navigator.vibrate) {
-                    navigator.vibrate(pulseMs);
+                    try {
+                        navigator.vibrate(pulseMs);
+                    } catch (e) {}
                 }
 
-                if (elapsed + nextIntervalMs < SECRET_HOLD_DURATION_MS) {
-                    secretPulseTimeout = setTimeout(stepVibration, nextIntervalMs);
+                const remainingMs = SECRET_HOLD_DURATION_MS - (performance.now() - holdStartedAt);
+                if (remainingMs > 30) {
+                    secretPulseTimeout = setTimeout(stepVibrationAndWave, Math.min(nextIntervalMs, remainingMs - 20));
                 }
             };
 
-            stepVibration();
+            stepVibrationAndWave();
 
             secretTimer = setTimeout(() => {
-                cancelSecretTimer();
-                if (navigator.vibrate) {
-                    navigator.vibrate([75, 25, 95, 25, 130]);
+                activeHoldSession = false;
+                if (secretPulseTimeout) {
+                    clearTimeout(secretPulseTimeout);
+                    secretPulseTimeout = null;
                 }
+                secretTimer = null;
+
+                setSecretRipplePower(1);
+                spawnWaterWave(secretTouchPoint, 1);
+                setTimeout(() => spawnWaterWave(secretTouchPoint, 1), 85);
+
+                if (navigator.vibrate) {
+                    try {
+                        navigator.vibrate([120, 20, 150, 20, 220]);
+                    } catch (e) {}
+                }
+
+                setTimeout(() => {
+                    clearSecretRippleVisuals();
+                }, 420);
+
                 loadSecretSongs(false);
             }, SECRET_HOLD_DURATION_MS);
         }
@@ -1630,6 +1789,8 @@
                 clearTimeout(secretPulseTimeout);
                 secretPulseTimeout = null;
             }
+            secretTouchPoint = null;
+            clearSecretRippleVisuals();
             if (navigator.vibrate) {
                 try {
                     navigator.vibrate(0);

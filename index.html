@@ -18,7 +18,7 @@
             --text-color: #e6e4e0;
             --muted-text: #9c9891;
             --accent-color: #ff9800;
-            --chord-color: #ffb74d;
+            --chord-color: #ff9800;
             --border-color: #333333;
         }
 
@@ -29,7 +29,7 @@
             --text-color: #181818;
             --muted-text: #6b6862;
             --accent-color: #f58a07;
-            --chord-color: #c23600;
+            --chord-color: #181818;
             --border-color: #e8e5df;
         }
 
@@ -128,8 +128,8 @@
 
         .btn-theme {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: var(--card-bg);
-            color: var(--text-color);
+            background-color: #121212;
+            color: #e6e4e0;
             border: 1px solid var(--border-color);
             padding: 2.5px 6.5px;
             border-radius: 999px;
@@ -137,22 +137,25 @@
             line-height: 1.15;
             cursor: pointer;
             touch-action: manipulation;
-            transition: background-color 0.15s ease, transform 0.12s ease;
+            transition: transform 0.12s ease;
         }
 
-        .btn-theme:hover {
-            background-color: var(--card-hover);
+        .btn-theme:hover,
+        .btn-theme:focus,
+        .btn-theme:active,
+        .btn-theme.active,
+        .btn-lyrics-only:hover,
+        .btn-lyrics-only:focus,
+        .btn-lyrics-only:active,
+        .btn-lyrics-only.active {
+            background-color: #121212;
+            color: #e6e4e0;
             border-color: var(--border-color);
+            outline: none;
         }
 
         .btn-theme:active {
-            transform: scale(0.94);
-        }
-
-        .btn-lyrics-only.active {
-            background-color: var(--card-hover);
-            border-color: var(--border-color);
-            color: var(--text-color);
+            transform: scale(0.96);
         }
 
         /* Vyhledávání a Seznam */

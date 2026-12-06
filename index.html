@@ -44,7 +44,7 @@
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-color);
-            padding: 6px 8px;
+            padding: 4px 6px;
             max-width: 800px;
             margin: 0 auto;
             min-height: 100vh;
@@ -65,9 +65,9 @@
             position: sticky;
             top: 0;
             background-color: var(--bg-color);
-            padding: 6px 2px;
+            padding: 4px 0;
             border-bottom: 2px solid var(--accent-color);
-            margin-bottom: 8px;
+            margin-bottom: 6px;
             z-index: 100;
             display: flex;
             align-items: center;
@@ -80,8 +80,7 @@
 
         .header-title {
             font-size: 18px;
-            font-weight: 700;
-            letter-spacing: -0.015em;
+            font-weight: bold;
             color: var(--accent-color);
             cursor: pointer;
             display: flex;
@@ -106,8 +105,8 @@
             background-color: var(--card-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            padding: 5px 10px;
-            border-radius: 8px;
+            padding: 4px 10px;
+            border-radius: 6px;
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
@@ -129,8 +128,8 @@
             background-color: var(--card-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            padding: 4px 9px;
-            border-radius: 999px;
+            padding: 4px 8px;
+            border-radius: 20px;
             font-size: 13px;
             cursor: pointer;
             touch-action: manipulation;
@@ -155,15 +154,15 @@
         /* Vyhledávání a Seznam */
         .search-row {
             display: flex;
-            gap: 7px;
-            margin-bottom: 8px;
+            gap: 6px;
+            margin-bottom: 6px;
         }
 
         .search-box {
             flex: 1;
             font-family: 'Plus Jakarta Sans', sans-serif;
-            padding: 7px 12px;
-            border-radius: 10px;
+            padding: 6px 10px;
+            border-radius: 8px;
             border: 1px solid var(--border-color);
             background-color: var(--card-bg);
             color: var(--text-color);
@@ -186,8 +185,8 @@
             background-color: var(--card-bg);
             color: var(--accent-color);
             border: 1px solid var(--border-color);
-            padding: 6px 13px;
-            border-radius: 10px;
+            padding: 6px 12px;
+            border-radius: 8px;
             font-size: 16px;
             cursor: pointer;
             white-space: nowrap;
@@ -210,13 +209,13 @@
         .song-list {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 3px;
         }
 
         .song-item {
             background-color: var(--card-bg);
-            padding: 6px 11px;
-            border-radius: 8px;
+            padding: 5px 10px;
+            border-radius: 6px;
             border: 1px solid var(--border-color);
             font-size: 14px;
             font-weight: 500;
@@ -227,9 +226,9 @@
             -webkit-user-select: none;
             user-select: none;
             touch-action: manipulation;
-            line-height: 1.25;
+            line-height: 1.2;
             content-visibility: auto;
-            contain-intrinsic-size: 30px;
+            contain-intrinsic-size: 28px;
             transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
         }
 
@@ -247,14 +246,14 @@
             content: "❯";
             color: var(--muted-text);
             font-size: 11px;
-            margin-left: 8px;
+            margin-left: 6px;
             opacity: 0.75;
         }
 
         .song-number {
             color: var(--accent-color);
             font-weight: 600;
-            font-size: 0.84em;
+            font-size: 0.85em;
             margin-right: 8px;
             opacity: 0.78;
             display: inline-block;
@@ -264,23 +263,23 @@
         }
 
         .artist-name {
-            font-size: 0.88em;
+            font-size: 0.85em;
             color: var(--muted-text);
             font-weight: 400;
         }
 
         /* Varování */
         .warning-banner {
-            margin-top: 7px;
+            margin-top: 5px;
             margin-bottom: 5px;
             background-color: var(--card-bg);
             border: 1px solid var(--border-color);
             color: var(--muted-text);
-            padding: 6px 11px;
-            border-radius: 8px;
+            padding: 5px 10px;
+            border-radius: 6px;
             text-align: center;
-            font-size: 10px;
-            line-height: 1.25;
+            font-size: 9.5px;
+            line-height: 1.2;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -295,8 +294,8 @@
         .song-detail {
             display: none;
             background-color: var(--card-bg);
-            padding: 12px;
-            border-radius: 12px;
+            padding: 10px;
+            border-radius: 10px;
             border: 1px solid var(--border-color);
             overflow: hidden;
             flex: 1;
@@ -309,9 +308,9 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             margin-bottom: 8px;
-            padding-bottom: 7px;
+            padding-bottom: 6px;
             border-bottom: 1px solid var(--border-color);
             -webkit-user-select: none;
             user-select: none;
@@ -322,8 +321,6 @@
             font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 18px;
             font-weight: 700;
-            letter-spacing: -0.015em;
-            line-height: 1.25;
             color: var(--accent-color);
             margin: 0;
         }
@@ -334,7 +331,7 @@
 
         .font-controls {
             display: flex;
-            gap: 5px;
+            gap: 6px;
             flex-shrink: 0;
         }
 
@@ -342,7 +339,7 @@
             font-family: 'IBM Plex Mono', Consolas, monospace;
             font-size: 14px;
             font-weight: 400;
-            line-height: 1.38;
+            line-height: 1.35;
             letter-spacing: 0;
             word-spacing: 0;
             white-space: pre;
@@ -492,9 +489,9 @@
 
         /* Patička */
         footer {
-            padding: 7px 0 11px 0;
+            padding: 5px 0 10px 0;
             margin-top: 0;
-            font-size: 14.5px;
+            font-size: 15px;
             font-weight: 500;
             display: flex;
             align-items: center;
@@ -538,8 +535,8 @@
         }
 
         footer svg {
-            width: 19px;
-            height: 19px;
+            width: 20px;
+            height: 20px;
         }
 
         .secret-trigger-area {
@@ -625,9 +622,9 @@
     <div id="age-gate-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10,10,10,0.9); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
         <div style="background: var(--card-bg, #1e1e1e); border: 1.5px solid var(--accent-color, #ff9800); border-radius: 16px; padding: 24px 20px; max-width: 420px; text-align: center; color: var(--text-color, #e6e4e0); box-shadow: 0 14px 36px rgba(0,0,0,0.7);">
             <div style="font-size: 38px; margin-bottom: 10px;">🔞 🔥</div>
-            <h2 style="color: var(--accent-color, #ff9800); margin-bottom: 12px; font-size: 20px; font-weight: 700; letter-spacing: -0.015em;">VAROVÁNÍ PŘED VSTUPEM</h2>
+            <h2 style="color: var(--accent-color, #ff9800); margin-bottom: 12px; font-size: 18px; font-weight: 700;">VAROVÁNÍ PŘED VSTUPEM</h2>
             
-            <p id="gate-text" style="font-size: 14px; line-height: 1.55; margin-bottom: 20px;">
+            <p id="gate-text" style="font-size: 14px; line-height: 1.5; margin-bottom: 20px;">
                 Tento web obsahuje texty písní, které mohou způsobit falešný zpěv, nekontrolovatelný hluk a potřebu nalít si další drink.<br><br>
                 <strong>Jsi fyzicky i psychicky připraven/a zpívat z plných plic?</strong>
             </p>

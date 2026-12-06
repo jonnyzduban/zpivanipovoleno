@@ -651,6 +651,7 @@
         let wakeLock = null;
         let secretTimer = null;
         let secretPulseTimeout = null;
+        let secretWaveDelayTimeout = null;
         let secretTouchPoint = null;
         let secretHoldActive = false;
         let isInSecretMode = false;
@@ -661,6 +662,7 @@
         let activeSongRequestId = 0;
 
         const SECRET_HOLD_DURATION_MS = 2000;
+        const SECRET_WAVE_DELAY_MS = 350;
 
         // Rychlá paměťová + offline keš pro texty a HTML písní
         const songTextCache = new Map();
@@ -1683,6 +1685,7 @@
         }
 
         function spawnWaterWave(point, intensity) {
+            if (isInSecretMode) return;
             const layer = document.getElementById('water-ripple-layer');
             if (!layer || !point) return;
 
@@ -1712,6 +1715,10 @@
         }
 
         function setSecretRipplePower(intensity) {
+            if (isInSecretMode) {
+                clearSecretRippleVisuals();
+                return;
+            }
             const area = document.getElementById('secret-trigger-area');
             if (!area) return;
             area.classList.add('rippling');
@@ -1727,10 +1734,8 @@
         }
 
         function triggerImmediateVibrationPulse(pulseMs, nextIntervalMs) {
-            if (!navigator.vibrate) return;
+            if (!navigator.vibrate || isInSecretMode) return;
             try {
-                // Posíláme sérii krátkých sub-impulzů tak, aby vibrace běžela souvisle
-                // po celou dobu držení i na zařízeních, která ignorují přepisování jednoho čísla.
                 const step = Math.max(18, Math.min(45, nextIntervalMs));
                 const pattern = [];
                 let remaining = pulseMs;
@@ -1749,34 +1754,49 @@
         }
 
         function startSecretTimer(event) {
-            if (secretHoldActive) return;
+            if (isInSecretMode || secretHoldActive) return;
             cancelSecretTimer();
 
             secretHoldActive = true;
             secretTouchPoint = resolveSecretOrigin(event);
             const holdStartedAt = performance.now();
+            let wavesUnlocked = false;
 
-            // Okamžitý vizuální efekt hladiny v prvním možném snímku
-            setSecretRipplePower(0.05);
-            requestAnimationFrame(() => {
-                if (!secretHoldActive) return;
-                spawnWaterWave(secretTouchPoint, 0.05);
-            });
+            // Vibrace začínají okamžitě při stisknutí
             triggerImmediateVibrationPulse(90, 220);
 
+            // Efekt vodní hladiny se spustí až o chvilku později, aby nebylo hned jasné, že jde o tajné místo
+            secretWaveDelayTimeout = setTimeout(() => {
+                if (!secretHoldActive || isInSecretMode) return;
+                wavesUnlocked = true;
+                const elapsed = performance.now() - holdStartedAt;
+                const progress = Math.min(1, Math.max(0, elapsed / SECRET_HOLD_DURATION_MS));
+                const eased = progress * progress;
+                setSecretRipplePower(Math.max(0.06, eased));
+                requestAnimationFrame(() => {
+                    if (!secretHoldActive || isInSecretMode) return;
+                    spawnWaterWave(secretTouchPoint, Math.max(0.06, eased));
+                });
+            }, SECRET_WAVE_DELAY_MS);
+
             const stepVibrationAndWave = () => {
-                if (!secretHoldActive) return;
+                if (!secretHoldActive || isInSecretMode) {
+                    cancelSecretTimer();
+                    return;
+                }
                 const elapsed = performance.now() - holdStartedAt;
                 const progress = Math.min(1, Math.max(0, elapsed / SECRET_HOLD_DURATION_MS));
                 const eased = progress * progress;
 
-                // Postupné zrychlování intervalu (220 ms -> 55 ms) a rostoucí délka vibrace (90 ms -> 220 ms)
                 const nextIntervalMs = Math.round(220 - eased * 165);
                 const pulseMs = Math.round(90 + eased * 130);
 
-                setSecretRipplePower(eased);
-                spawnWaterWave(secretTouchPoint, eased);
                 triggerImmediateVibrationPulse(pulseMs, nextIntervalMs);
+
+                if (wavesUnlocked) {
+                    setSecretRipplePower(eased);
+                    spawnWaterWave(secretTouchPoint, eased);
+                }
 
                 const remainingMs = SECRET_HOLD_DURATION_MS - (performance.now() - holdStartedAt);
                 if (remainingMs > 20) {
@@ -1787,26 +1807,15 @@
             secretPulseTimeout = setTimeout(stepVibrationAndWave, 180);
 
             secretTimer = setTimeout(() => {
-                secretHoldActive = false;
-                if (secretPulseTimeout) {
-                    clearTimeout(secretPulseTimeout);
-                    secretPulseTimeout = null;
-                }
-                secretTimer = null;
-
-                setSecretRipplePower(1);
-                spawnWaterWave(secretTouchPoint, 1);
-                setTimeout(() => spawnWaterWave(secretTouchPoint, 1), 70);
+                const wasInSecret = isInSecretMode;
+                cancelSecretTimer();
+                if (wasInSecret) return;
 
                 if (navigator.vibrate) {
                     try {
                         navigator.vibrate([160, 20, 200, 20, 280]);
                     } catch (e) {}
                 }
-
-                setTimeout(() => {
-                    clearSecretRippleVisuals();
-                }, 380);
 
                 loadSecretSongs(false);
             }, SECRET_HOLD_DURATION_MS);
@@ -1822,6 +1831,10 @@
                 clearTimeout(secretPulseTimeout);
                 secretPulseTimeout = null;
             }
+            if (secretWaveDelayTimeout) {
+                clearTimeout(secretWaveDelayTimeout);
+                secretWaveDelayTimeout = null;
+            }
             secretTouchPoint = null;
             clearSecretRippleVisuals();
             if (navigator.vibrate) {
@@ -1832,6 +1845,7 @@
         }
 
         async function loadSecretSongs(isInitialLoad = false) {
+            cancelSecretTimer();
             isInSecretMode = true;
             
             if (!isInitialLoad) {

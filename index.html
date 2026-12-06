@@ -18,7 +18,8 @@
             --text-color: #e6e4e0;
             --muted-text: #9c9891;
             --accent-color: #ff9800;
-            --chord-color: #ff9800;
+            --song-number-color: #ff9800;
+            --chord-color: var(--song-number-color);
             --border-color: #333333;
         }
 
@@ -29,7 +30,8 @@
             --text-color: #181818;
             --muted-text: #6b6862;
             --accent-color: #f58a07;
-            --chord-color: #181818;
+            --song-number-color: #f58a07;
+            --chord-color: var(--song-number-color);
             --border-color: #e8e5df;
         }
 
@@ -260,7 +262,7 @@
         }
 
         .song-number {
-            color: var(--accent-color);
+            color: var(--song-number-color);
             font-weight: 600;
             font-size: 0.84em;
             margin-right: 6px;
@@ -326,18 +328,15 @@
             transition: opacity 0.3s, transform 0.3s;
         }
 
-        .song-title {
+        .song-title,
+        body.light-theme .song-title {
             font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 15px;
             font-weight: 700;
             letter-spacing: -0.015em;
             line-height: 1.18;
-            color: var(--accent-color);
+            color: var(--song-number-color);
             margin: 0;
-        }
-
-        body.light-theme .song-title {
-            color: var(--text-color);
         }
 
         .font-controls {
@@ -894,6 +893,11 @@
 
         let noClickCount = 0;
 
+        function isDetailViewActive() {
+            const detailEl = document.getElementById('view-detail');
+            return Boolean(detailEl && detailEl.style.display === 'flex');
+        }
+
         function normalizeSearchText(str) {
             return String(str || '')
                 .normalize('NFD')
@@ -919,7 +923,7 @@
             if (isLyricsOnlyMode) {
                 hideChordDiagram();
             }
-            if (shouldRefit && document.getElementById('view-detail').style.display === 'flex') {
+            if (shouldRefit && isDetailViewActive()) {
                 autoFitFont();
             }
         }
@@ -1392,7 +1396,7 @@
 
             setTimeout(() => {
                 currentSongIndex = nextIndex;
-                document.getElementById('detail-title').innerHTML = `<span style="color: var(--accent-color);">${currentSongIndex + 1}.</span> ${song.formattedName}`;
+                document.getElementById('detail-title').innerHTML = `${currentSongIndex + 1}. ${song.formattedName}`;
                 contentElem.innerHTML = newText.startsWith('⚠️')
                     ? newText
                     : getHighlightedSongHtml(song.url, newText);
@@ -1419,7 +1423,7 @@
         }
 
         function toggleStageMode() {
-            if (document.getElementById('view-detail').style.display === 'flex') {
+            if (isDetailViewActive()) {
                 hideChordDiagram();
                 document.body.classList.toggle('stage-mode');
                 setTimeout(autoFitFont, 50);
@@ -1586,12 +1590,13 @@
         }
 
         async function showDetailUI(song, songNumber) {
+            cancelSecretTimer();
             hideChordDiagram();
             document.body.classList.remove('stage-mode');
 
             document.getElementById('view-list').style.display = 'none';
             document.getElementById('view-detail').style.display = 'flex';
-            document.getElementById('detail-title').innerHTML = `<span style="color: var(--accent-color);">${songNumber}.</span> ${song.formattedName}`;
+            document.getElementById('detail-title').innerHTML = `${songNumber}. ${song.formattedName}`;
             document.getElementById('detail-content').scrollLeft = 0;
             
             requestWakeLock();
@@ -1776,7 +1781,7 @@
         }
 
         function spawnWaterWave(point, intensity) {
-            if (isInSecretMode) return;
+            if (isInSecretMode || isDetailViewActive()) return;
             const layer = document.getElementById('water-ripple-layer');
             if (!layer || !point) return;
 
@@ -1806,7 +1811,7 @@
         }
 
         function setSecretRipplePower(intensity) {
-            if (isInSecretMode) {
+            if (isInSecretMode || isDetailViewActive()) {
                 clearSecretRippleVisuals();
                 return;
             }
@@ -1825,7 +1830,7 @@
         }
 
         function triggerImmediateVibrationPulse(pulseMs, nextIntervalMs) {
-            if (!navigator.vibrate || isInSecretMode) return;
+            if (!navigator.vibrate || isInSecretMode || isDetailViewActive()) return;
             try {
                 const step = Math.max(18, Math.min(45, nextIntervalMs));
                 const pattern = [];
@@ -1845,7 +1850,7 @@
         }
 
         function startSecretTimer(event) {
-            if (isInSecretMode || secretHoldActive) return;
+            if (isInSecretMode || isDetailViewActive() || secretHoldActive) return;
             cancelSecretTimer();
 
             secretHoldActive = true;
@@ -1858,20 +1863,20 @@
 
             // Efekt vodní hladiny se spustí až o chvilku později, aby nebylo hned jasné, že jde o tajné místo
             secretWaveDelayTimeout = setTimeout(() => {
-                if (!secretHoldActive || isInSecretMode) return;
+                if (!secretHoldActive || isInSecretMode || isDetailViewActive()) return;
                 wavesUnlocked = true;
                 const elapsed = performance.now() - holdStartedAt;
                 const progress = Math.min(1, Math.max(0, elapsed / SECRET_HOLD_DURATION_MS));
                 const eased = progress * progress;
                 setSecretRipplePower(Math.max(0.06, eased));
                 requestAnimationFrame(() => {
-                    if (!secretHoldActive || isInSecretMode) return;
+                    if (!secretHoldActive || isInSecretMode || isDetailViewActive()) return;
                     spawnWaterWave(secretTouchPoint, Math.max(0.06, eased));
                 });
             }, SECRET_WAVE_DELAY_MS);
 
             const stepVibrationAndWave = () => {
-                if (!secretHoldActive || isInSecretMode) {
+                if (!secretHoldActive || isInSecretMode || isDetailViewActive()) {
                     cancelSecretTimer();
                     return;
                 }
@@ -1898,9 +1903,9 @@
             secretPulseTimeout = setTimeout(stepVibrationAndWave, 180);
 
             secretTimer = setTimeout(() => {
-                const wasInSecret = isInSecretMode;
+                const shouldTrigger = !isInSecretMode && !isDetailViewActive();
                 cancelSecretTimer();
-                if (wasInSecret) return;
+                if (!shouldTrigger) return;
 
                 if (navigator.vibrate) {
                     try {
@@ -1937,6 +1942,7 @@
 
         async function loadSecretSongs(isInitialLoad = false) {
             cancelSecretTimer();
+            if (isDetailViewActive()) return;
             isInSecretMode = true;
             
             if (!isInitialLoad) {
@@ -1985,7 +1991,7 @@
                     try {
                         localStorage.setItem('cached_secret_songs', JSON.stringify(songs));
                     } catch (e) {}
-                    if (isInSecretMode && window.location.hash !== '#detail') {
+                    if (isInSecretMode && !isDetailViewActive() && window.location.hash !== '#detail') {
                         renderSongList(secretSongs);
                         document.getElementById('search').value = '';
                         if (!isInitialLoad) {
@@ -2004,6 +2010,7 @@
 
         window.addEventListener('popstate', (event) => {
             const state = event.state;
+            cancelSecretTimer();
             hideChordDiagram();
             document.body.classList.remove('stage-mode');
 

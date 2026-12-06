@@ -730,6 +730,13 @@
 
         let noClickCount = 0;
 
+        function normalizeSearchText(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase();
+        }
+
         // --- REŽIM JEN TEXT (SKRYTÍ AKORDŮ) ---
         function initLyricsOnlyMode() {
             const saved = localStorage.getItem('lyrics_only_mode') === 'true';
@@ -742,7 +749,7 @@
             const btn = document.getElementById('btn-lyrics-only');
             if (btn) {
                 btn.classList.toggle('active', isLyricsOnlyMode);
-                btn.innerText = isLyricsOnlyMode ? '🎸' : '🎤';
+                btn.innerText = isLyricsOnlyMode ? '🎤' : '🎸';
                 btn.title = isLyricsOnlyMode ? 'Jen text (kliknutím zobrazíš akordy)' : 'Akordy zapnuty (kliknutím skryješ akordy)';
             }
             if (isLyricsOnlyMode) {
@@ -1383,9 +1390,9 @@
         }
 
         function filterSongs() {
-            const query = document.getElementById('search').value.toLowerCase();
+            const query = normalizeSearchText(document.getElementById('search').value);
             const dataSource = isInSecretMode ? secretSongs : allSongs;
-            const filtered = dataSource.filter(s => s.rawName.toLowerCase().includes(query));
+            const filtered = dataSource.filter(s => normalizeSearchText(s.rawName).includes(query));
             renderSongList(filtered);
         }
 

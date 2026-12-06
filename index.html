@@ -583,13 +583,15 @@
         let currentFontSize = 14;
         let wakeLock = null;
         let secretTimer = null;
-        let secretPulseInterval = null;
+        let secretPulseTimeout = null;
         let isInSecretMode = false;
         let isLyricsOnlyMode = false;
         let currentSongIndex = -1;
         let isAnimating = false;
         let activeChordElement = null;
         let activeSongRequestId = 0;
+
+        const SECRET_HOLD_DURATION_MS = 3000;
 
         // Rychlá paměťová + offline keš pro texty a HTML písní
         const songTextCache = new Map();
@@ -1587,20 +1589,36 @@
         function startSecretTimer() {
             cancelSecretTimer();
 
-            if (navigator.vibrate) {
-                navigator.vibrate(15);
-                secretPulseInterval = setInterval(() => {
-                    navigator.vibrate(15);
-                }, 400);
-            }
+            const holdStartedAt = performance.now();
+
+            const stepVibration = () => {
+                if (!secretTimer) return;
+                const elapsed = performance.now() - holdStartedAt;
+                const progress = Math.min(1, Math.max(0, elapsed / SECRET_HOLD_DURATION_MS));
+                const eased = progress * progress;
+
+                // Postupné zkracování pauzy (450 ms -> 90 ms) a prodlužování pulzu (12 ms -> 55 ms)
+                const nextIntervalMs = Math.round(450 - eased * 360);
+                const pulseMs = Math.round(12 + eased * 43);
+
+                if (navigator.vibrate) {
+                    navigator.vibrate(pulseMs);
+                }
+
+                if (elapsed + nextIntervalMs < SECRET_HOLD_DURATION_MS) {
+                    secretPulseTimeout = setTimeout(stepVibration, nextIntervalMs);
+                }
+            };
+
+            stepVibration();
 
             secretTimer = setTimeout(() => {
                 cancelSecretTimer();
                 if (navigator.vibrate) {
-                    navigator.vibrate([40, 60, 80]);
+                    navigator.vibrate([75, 25, 95, 25, 130]);
                 }
                 loadSecretSongs(false);
-            }, 1500);
+            }, SECRET_HOLD_DURATION_MS);
         }
 
         function cancelSecretTimer() {
@@ -1608,9 +1626,14 @@
                 clearTimeout(secretTimer);
                 secretTimer = null;
             }
-            if (secretPulseInterval) {
-                clearInterval(secretPulseInterval);
-                secretPulseInterval = null;
+            if (secretPulseTimeout) {
+                clearTimeout(secretPulseTimeout);
+                secretPulseTimeout = null;
+            }
+            if (navigator.vibrate) {
+                try {
+                    navigator.vibrate(0);
+                } catch (e) {}
             }
         }
 

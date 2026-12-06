@@ -44,7 +44,7 @@
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-color);
-            padding: 4px 6px;
+            padding: 3px 5px;
             max-width: 800px;
             margin: 0 auto;
             min-height: 100vh;
@@ -65,9 +65,9 @@
             position: sticky;
             top: 0;
             background-color: var(--bg-color);
-            padding: 4px 0;
-            border-bottom: 2px solid var(--accent-color);
-            margin-bottom: 6px;
+            padding: 3px 0;
+            border-bottom: 1.5px solid var(--accent-color);
+            margin-bottom: 4px;
             z-index: 100;
             display: flex;
             align-items: center;
@@ -79,8 +79,10 @@
         }
 
         .header-title {
-            font-size: 18px;
-            font-weight: bold;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: -0.015em;
+            line-height: 1.15;
             color: var(--accent-color);
             cursor: pointer;
             display: flex;
@@ -96,7 +98,7 @@
 
         .header-controls {
             display: flex;
-            gap: 6px;
+            gap: 5px;
             align-items: center;
         }
 
@@ -105,10 +107,11 @@
             background-color: var(--card-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-size: 13px;
+            padding: 2.5px 7.5px;
+            border-radius: 5px;
+            font-size: 11.5px;
             font-weight: 600;
+            line-height: 1.15;
             cursor: pointer;
             touch-action: manipulation;
             transition: background-color 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
@@ -128,9 +131,10 @@
             background-color: var(--card-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            padding: 4px 8px;
-            border-radius: 20px;
-            font-size: 13px;
+            padding: 2.5px 6.5px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            line-height: 1.15;
             cursor: pointer;
             touch-action: manipulation;
             transition: background-color 0.15s ease, transform 0.12s ease;
@@ -154,19 +158,20 @@
         /* Vyhledávání a Seznam */
         .search-row {
             display: flex;
-            gap: 6px;
-            margin-bottom: 6px;
+            gap: 5px;
+            margin-bottom: 4px;
         }
 
         .search-box {
             flex: 1;
             font-family: 'Plus Jakarta Sans', sans-serif;
-            padding: 6px 10px;
-            border-radius: 8px;
+            padding: 4.5px 9px;
+            border-radius: 7px;
             border: 1px solid var(--border-color);
             background-color: var(--card-bg);
             color: var(--text-color);
-            font-size: 14px;
+            font-size: 13px;
+            line-height: 1.2;
             outline: none;
             transition: border-color 0.18s ease, background-color 0.2s ease, box-shadow 0.18s ease;
         }
@@ -177,7 +182,7 @@
 
         .search-box:focus {
             border-color: var(--accent-color);
-            box-shadow: 0 0 0 3px rgba(255, 152, 0, 0.14);
+            box-shadow: 0 0 0 2px rgba(255, 152, 0, 0.14);
         }
 
         .btn-random {
@@ -185,9 +190,10 @@
             background-color: var(--card-bg);
             color: var(--accent-color);
             border: 1px solid var(--border-color);
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 16px;
+            padding: 4px 10px;
+            border-radius: 7px;
+            font-size: 14px;
+            line-height: 1.1;
             cursor: pointer;
             white-space: nowrap;
             touch-action: manipulation;
@@ -209,15 +215,15 @@
         .song-list {
             display: flex;
             flex-direction: column;
-            gap: 3px;
+            gap: 2px;
         }
 
         .song-item {
             background-color: var(--card-bg);
-            padding: 5px 10px;
-            border-radius: 6px;
+            padding: 3.5px 8px;
+            border-radius: 5px;
             border: 1px solid var(--border-color);
-            font-size: 13.5px;
+            font-size: 12.5px;
             font-weight: 500;
             cursor: pointer;
             display: flex;
@@ -226,9 +232,9 @@
             -webkit-user-select: none;
             user-select: none;
             touch-action: manipulation;
-            line-height: 1.2;
+            line-height: 1.15;
             content-visibility: auto;
-            contain-intrinsic-size: 28px;
+            contain-intrinsic-size: 23px;
             transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
         }
 
@@ -245,41 +251,41 @@
         .song-item::after {
             content: "❯";
             color: var(--muted-text);
-            font-size: 11px;
+            font-size: 10px;
             margin-left: 6px;
-            opacity: 0.75;
+            opacity: 0.72;
         }
 
         .song-number {
             color: var(--accent-color);
             font-weight: 600;
-            font-size: 0.85em;
-            margin-right: 8px;
+            font-size: 0.84em;
+            margin-right: 6px;
             opacity: 0.78;
             display: inline-block;
-            width: 24px;
+            width: 21px;
             text-align: right;
             font-variant-numeric: tabular-nums;
         }
 
         .artist-name {
-            font-size: 0.85em;
+            font-size: 0.86em;
             color: var(--muted-text);
             font-weight: 400;
         }
 
         /* Varování */
         .warning-banner {
-            margin-top: 5px;
-            margin-bottom: 5px;
+            margin-top: 4px;
+            margin-bottom: 3px;
             background-color: var(--card-bg);
             border: 1px solid var(--border-color);
             color: var(--muted-text);
-            padding: 5px 10px;
-            border-radius: 6px;
+            padding: 4px 8px;
+            border-radius: 5px;
             text-align: center;
-            font-size: 9.5px;
-            line-height: 1.2;
+            font-size: 9px;
+            line-height: 1.15;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -294,8 +300,8 @@
         .song-detail {
             display: none;
             background-color: var(--card-bg);
-            padding: 10px;
-            border-radius: 10px;
+            padding: 8px;
+            border-radius: 9px;
             border: 1px solid var(--border-color);
             overflow: hidden;
             flex: 1;
@@ -308,9 +314,9 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 8px;
-            margin-bottom: 8px;
-            padding-bottom: 6px;
+            gap: 6px;
+            margin-bottom: 5px;
+            padding-bottom: 4px;
             border-bottom: 1px solid var(--border-color);
             -webkit-user-select: none;
             user-select: none;
@@ -319,8 +325,10 @@
 
         .song-title {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 700;
+            letter-spacing: -0.015em;
+            line-height: 1.18;
             color: var(--accent-color);
             margin: 0;
         }
@@ -331,7 +339,7 @@
 
         .font-controls {
             display: flex;
-            gap: 6px;
+            gap: 4px;
             flex-shrink: 0;
         }
 
@@ -489,9 +497,9 @@
 
         /* Patička */
         footer {
-            padding: 5px 0 10px 0;
+            padding: 4px 0 8px 0;
             margin-top: 0;
-            font-size: 15px;
+            font-size: 13.5px;
             font-weight: 500;
             display: flex;
             align-items: center;
@@ -535,8 +543,8 @@
         }
 
         footer svg {
-            width: 20px;
-            height: 20px;
+            width: 17px;
+            height: 17px;
         }
 
         .secret-trigger-area {

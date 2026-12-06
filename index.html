@@ -12,25 +12,25 @@
 
     <style>
         :root {
-            --bg-color: #141210;
-            --card-bg: #201c18;
-            --card-hover: #2c2620;
-            --text-color: #ece6de;
-            --muted-text: #a59b8f;
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --card-hover: #2a2a2a;
+            --text-color: #e6e4e0;
+            --muted-text: #9c9891;
             --accent-color: #ff9800;
-            --chord-color: #ffbd59;
-            --border-color: #362f28;
+            --chord-color: #ffb74d;
+            --border-color: #333333;
         }
 
         body.light-theme {
-            --bg-color: #fcfaf7;
+            --bg-color: #faf9f7;
             --card-bg: #ffffff;
-            --card-hover: #f7f2ea;
-            --text-color: #1c1917;
-            --muted-text: #6e655c;
+            --card-hover: #f4f2ee;
+            --text-color: #181818;
+            --muted-text: #6b6862;
             --accent-color: #f58a07;
             --chord-color: #c23600;
-            --border-color: #ebe3d7;
+            --border-color: #e8e5df;
         }
 
         * {
@@ -395,7 +395,7 @@
             border: 1.5px solid var(--accent-color);
             border-radius: 14px;
             padding: 9px 11px 7px 11px;
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
             display: none;
             flex-direction: column;
             align-items: center;
@@ -622,8 +622,8 @@
     <div id="water-ripple-layer" class="water-ripple-layer"></div>
 
     <!-- POP-UP VAROVÁNÍ (1x ZA DEN) -->
-    <div id="age-gate-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(14,12,10,0.9); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
-        <div style="background: var(--card-bg, #201c18); border: 1.5px solid var(--accent-color, #ff9800); border-radius: 16px; padding: 24px 20px; max-width: 420px; text-align: center; color: var(--text-color, #ece6de); box-shadow: 0 14px 36px rgba(0,0,0,0.65);">
+    <div id="age-gate-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10,10,10,0.9); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: var(--card-bg, #1e1e1e); border: 1.5px solid var(--accent-color, #ff9800); border-radius: 16px; padding: 24px 20px; max-width: 420px; text-align: center; color: var(--text-color, #e6e4e0); box-shadow: 0 14px 36px rgba(0,0,0,0.7);">
             <div style="font-size: 38px; margin-bottom: 10px;">🔞 🔥</div>
             <h2 style="color: var(--accent-color, #ff9800); margin-bottom: 12px; font-size: 20px; font-weight: 700; letter-spacing: -0.015em;">VAROVÁNÍ PŘED VSTUPEM</h2>
             
@@ -633,10 +633,10 @@
             </p>
 
             <div style="display: flex; flex-direction: column; gap: 10px;">
-                <button onclick="acceptGate()" style="font-family: 'Plus Jakarta Sans', sans-serif; background: var(--accent-color, #ff9800); color: #141210; border: none; padding: 12px 16px; border-radius: 10px; font-weight: 700; font-size: 15px; cursor: pointer;">
+                <button onclick="acceptGate()" style="font-family: 'Plus Jakarta Sans', sans-serif; background: var(--accent-color, #ff9800); color: #121212; border: none; padding: 12px 16px; border-radius: 10px; font-weight: 700; font-size: 15px; cursor: pointer;">
                     🎵 ANO, CHCI ZPÍVAT!
                 </button>
-                <button id="btn-no" onclick="rejectGate()" style="font-family: 'Plus Jakarta Sans', sans-serif; background: transparent; color: var(--muted-text, #a59b8f); border: 1px solid var(--border-color, #362f28); padding: 10px 16px; border-radius: 10px; font-size: 13px; cursor: pointer;">
+                <button id="btn-no" onclick="rejectGate()" style="font-family: 'Plus Jakarta Sans', sans-serif; background: transparent; color: var(--muted-text, #9c9891); border: 1px solid var(--border-color, #333333); padding: 10px 16px; border-radius: 10px; font-size: 13px; cursor: pointer;">
                     🏃 Ne, jsem srab a budu jen mlčet
                 </button>
             </div>

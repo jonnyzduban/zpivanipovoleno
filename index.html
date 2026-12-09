@@ -304,17 +304,19 @@
         /* Pevné kolečko pro zadání čísla písně (mimo šipky ❯, zastaví se u poslední písně) */
         .jump-number-btn {
             position: fixed;
-            right: 26px;
-            bottom: 18px;
-            width: 42px;
-            height: 42px;
+            right: 36px;
+            top: 0;
+            left: auto;
+            bottom: auto;
+            width: 38px;
+            height: 38px;
             border-radius: 999px;
             background-color: var(--card-bg);
             color: var(--accent-color);
             border: 1.5px solid var(--accent-color);
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
             font-family: 'IBM Plex Mono', monospace;
-            font-size: 14px;
+            font-size: 17px;
             font-weight: 700;
             line-height: 1;
             display: flex;
@@ -325,16 +327,12 @@
             -webkit-user-select: none;
             user-select: none;
             touch-action: manipulation;
-            transition: transform 0.14s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+            will-change: transform;
+            transition: background-color 0.15s ease, box-shadow 0.15s ease;
         }
 
         .jump-number-btn:hover {
             background-color: var(--card-hover);
-            transform: scale(1.04);
-        }
-
-        .jump-number-btn:active {
-            transform: scale(0.94);
         }
 
         body.in-detail-view .jump-number-btn,
@@ -345,8 +343,8 @@
         /* Plovoucí okénko pro zadání čísla písně */
         .jump-number-box {
             position: fixed;
-            right: 26px;
-            bottom: 68px;
+            right: 36px;
+            bottom: 52px;
             z-index: 3000;
             background-color: var(--card-bg);
             border: 1.5px solid var(--accent-color);
@@ -901,6 +899,10 @@
         let activeChordElement = null;
         let activeSongRequestId = 0;
 
+        // Stav pro plynulé kotvení kolečka bez ulítávání při rychlém skrolování
+        let jumpBtnRafId = null;
+        let lastJumpBtnY = null;
+
         const SECRET_HOLD_DURATION_MS = 2000;
         const SECRET_WAVE_DELAY_MS = 350;
 
@@ -1055,32 +1057,46 @@
             }
         }
 
-        // Zafixování kolečka na obrazovce, které se „zasekne“ s koncem seznamu písní
-        function syncJumpBtnToSongListEnd() {
+        function computeJumpBtnTargetY() {
             const btn = document.getElementById('jump-number-btn');
             const listEl = document.getElementById('song-list');
-            if (!btn || !listEl || isDetailViewActive()) return;
+            if (!btn || !listEl) return 0;
 
-            const btnH = btn.offsetHeight || 42;
-            const fixedBottomOffset = 18;
+            const btnH = btn.offsetHeight || 38;
+            const fixedBottomOffset = 6;
             const fixedTop = window.innerHeight - fixedBottomOffset - btnH;
 
             const listRect = listEl.getBoundingClientRect();
-            const stopBottomTop = listRect.bottom - btnH - 6;
+            const stopBottomTop = listRect.bottom - btnH - 2;
 
-            let targetTop = fixedTop;
             if (listRect.height > 0 && stopBottomTop < fixedTop) {
-                targetTop = stopBottomTop;
+                return Math.round(stopBottomTop);
             }
+            return Math.round(fixedTop);
+        }
 
-            btn.style.top = `${Math.round(targetTop)}px`;
-            btn.style.bottom = 'auto';
-            btn.style.right = '26px';
-            btn.style.left = 'auto';
+        function applyJumpBtnY(targetY) {
+            const btn = document.getElementById('jump-number-btn');
+            if (!btn) return;
 
-            if (isJumpNumberBoxOpen()) {
-                positionJumpNumberBox();
+            btn.style.transform = `translate3d(0, ${targetY}px, 0)`;
+            if (lastJumpBtnY !== targetY) {
+                lastJumpBtnY = targetY;
+                if (isJumpNumberBoxOpen()) {
+                    positionJumpNumberBox();
+                }
             }
+        }
+
+        function syncJumpBtnToSongListEnd() {
+            if (isDetailViewActive()) return;
+            if (jumpBtnRafId !== null) return;
+
+            jumpBtnRafId = requestAnimationFrame(() => {
+                jumpBtnRafId = null;
+                if (isDetailViewActive()) return;
+                applyJumpBtnY(computeJumpBtnTargetY());
+            });
         }
 
         function positionJumpNumberBox() {
@@ -1130,7 +1146,7 @@
                 return;
             }
 
-            syncJumpBtnToSongListEnd();
+            applyJumpBtnY(computeJumpBtnTargetY());
             input.classList.remove('error');
             input.value = '';
             input.max = dataSource.length > 0 ? String(dataSource.length) : '';
@@ -1544,7 +1560,7 @@
             checkAgeGate();
             initTheme();
             initLyricsOnlyMode();
-            syncJumpBtnToSongListEnd();
+            applyJumpBtnY(computeJumpBtnTargetY());
 
             window.addEventListener('scroll', syncJumpBtnToSongListEnd, { passive: true });
             window.addEventListener('resize', syncJumpBtnToSongListEnd, { passive: true });
@@ -1827,7 +1843,7 @@
             const listContainer = document.getElementById('song-list');
             if (songs.length === 0) {
                 listContainer.innerHTML = '';
-                requestAnimationFrame(syncJumpBtnToSongListEnd);
+                syncJumpBtnToSongListEnd();
                 return;
             }
             
@@ -1845,7 +1861,7 @@
                 `;
             }).join('');
 
-            requestAnimationFrame(syncJumpBtnToSongListEnd);
+            syncJumpBtnToSongListEnd();
         }
 
         function filterSongs() {
@@ -2023,7 +2039,7 @@
             if (!fromPopState) {
                 window.scrollTo(0, 0);
             }
-            requestAnimationFrame(syncJumpBtnToSongListEnd);
+            applyJumpBtnY(computeJumpBtnTargetY());
         }
 
         function highlightChords(text) {

@@ -301,7 +301,7 @@
             font-weight: 600;
         }
 
-        /* Pevné kolečko pro zadání čísla písně (barva jako čísla v seznamu, ztlumený stín, zastaví se u poslední písně) */
+        /* Pevné kolečko pro zadání čísla písně (ještě tlumenější barva symbolu i okraje jako číslo v seznamu, i po kliknutí) */
         .jump-number-btn {
             position: fixed;
             right: 30px;
@@ -312,9 +312,10 @@
             height: 34px;
             border-radius: 999px;
             background-color: var(--card-bg);
-            color: var(--song-number-color);
-            border: 1px solid color-mix(in srgb, var(--song-number-color) 65%, var(--border-color));
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+            color: color-mix(in srgb, var(--song-number-color) 56%, var(--muted-text));
+            border: 1px solid color-mix(in srgb, var(--song-number-color) 36%, var(--border-color));
+            opacity: 0.58;
+            box-shadow: 0 2px 7px rgba(0, 0, 0, 0.28);
             font-family: 'IBM Plex Mono', monospace;
             font-size: 15px;
             font-weight: 700;
@@ -328,12 +329,18 @@
             user-select: none;
             touch-action: manipulation;
             will-change: transform;
-            transition: background-color 0.15s ease, border-color 0.15s ease;
+            outline: none;
+            transition: background-color 0.15s ease;
         }
 
-        .jump-number-btn:hover {
-            background-color: var(--card-hover);
-            border-color: var(--song-number-color);
+        .jump-number-btn:hover,
+        .jump-number-btn:focus,
+        .jump-number-btn:active {
+            background-color: var(--card-bg);
+            color: color-mix(in srgb, var(--song-number-color) 56%, var(--muted-text));
+            border-color: color-mix(in srgb, var(--song-number-color) 36%, var(--border-color));
+            opacity: 0.58;
+            outline: none;
         }
 
         body.in-detail-view .jump-number-btn,
@@ -341,17 +348,17 @@
             display: none !important;
         }
 
-        /* Kompaktní okénko pro zadání čísla písně (1-1000, odeslání klávesou Enter) */
+        /* Kompaktní okénko pro zadání čísla písně (1-1000, potvrzení Enterem nebo kliknutím na zadané číslo) */
         .jump-number-box {
             position: fixed;
             right: 30px;
             bottom: 48px;
             z-index: 3000;
             background-color: var(--card-bg);
-            border: 1px solid color-mix(in srgb, var(--song-number-color) 70%, var(--border-color));
+            border: 1px solid color-mix(in srgb, var(--song-number-color) 36%, var(--border-color));
             border-radius: 8px;
             padding: 3px 4px;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.44);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36);
             display: none;
             align-items: center;
             animation: jumpBoxIn 0.13s cubic-bezier(0.22, 1, 0.36, 1);
@@ -380,20 +387,28 @@
             font-weight: 700;
             padding: 3px 4px;
             border-radius: 5px;
-            border: 1px solid var(--border-color);
+            border: 1px solid color-mix(in srgb, var(--song-number-color) 36%, var(--border-color));
             background-color: var(--bg-color);
-            color: var(--text-color);
+            color: color-mix(in srgb, var(--song-number-color) 56%, var(--muted-text));
             outline: none;
             text-align: center;
             font-variant-numeric: tabular-nums;
         }
 
-        .jump-number-input:focus {
-            border-color: var(--song-number-color);
+        .jump-number-input::placeholder {
+            color: color-mix(in srgb, var(--song-number-color) 42%, var(--muted-text));
+        }
+
+        .jump-number-input:focus,
+        .jump-number-input:active {
+            border-color: color-mix(in srgb, var(--song-number-color) 36%, var(--border-color));
+            color: color-mix(in srgb, var(--song-number-color) 56%, var(--muted-text));
+            outline: none;
         }
 
         .jump-number-input.error {
             border-color: #ff4d42;
+            color: #ff4d42;
         }
 
         /* Skrytí šipek u input[type=number] */
@@ -767,7 +782,7 @@
 
     <!-- PLOVOUCÍ OKÉNKO PRO ZADÁNÍ ČÍSLA PÍSNĚ -->
     <div id="jump-number-box" class="jump-number-box" onclick="event.stopPropagation()">
-        <form class="jump-number-form" autocomplete="off" onsubmit="submitSongNumber(event)">
+        <form id="jump-number-form" class="jump-number-form" autocomplete="off" onsubmit="submitSongNumber(event)">
             <input type="number"
                    id="jump-number-input"
                    name="song-jump-num"
@@ -781,7 +796,10 @@
                    min="1"
                    max="1000"
                    placeholder="#"
-                   aria-label="Číslo písně">
+                   aria-label="Číslo písně"
+                   onfocus="this.dataset.wasFocusedBeforeClick = '1'"
+                   onblur="delete this.dataset.wasFocusedBeforeClick"
+                   onclick="handleJumpNumberInputClick(event)">
         </form>
     </div>
 
@@ -1138,6 +1156,7 @@
             applyJumpBtnY(computeJumpBtnTargetY());
             input.classList.remove('error');
             input.value = '';
+            delete input.dataset.wasFocusedBeforeClick;
             const maxAllowed = dataSource.length > 0 ? Math.min(1000, dataSource.length) : 1000;
             input.max = String(maxAllowed);
             box.style.display = 'flex';
@@ -1154,7 +1173,22 @@
             if (box) box.style.display = 'none';
             if (input) {
                 input.classList.remove('error');
+                delete input.dataset.wasFocusedBeforeClick;
                 input.blur();
+            }
+        }
+
+        function handleJumpNumberInputClick(event) {
+            if (event) event.stopPropagation();
+            const input = document.getElementById('jump-number-input');
+            if (!input) return;
+
+            const hasValue = String(input.value || '').trim().length > 0;
+            if (hasValue && input.dataset.wasFocusedBeforeClick === '1') {
+                event.preventDefault();
+                submitSongNumber();
+            } else {
+                input.dataset.wasFocusedBeforeClick = '1';
             }
         }
 

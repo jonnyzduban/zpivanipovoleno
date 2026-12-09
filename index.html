@@ -301,22 +301,22 @@
             font-weight: 600;
         }
 
-        /* Pevné kolečko pro zadání čísla písně (mimo šipky ❯, zastaví se u poslední písně) */
+        /* Pevné kolečko pro zadání čísla písně (barva jako čísla v seznamu, ztlumený stín, zastaví se u poslední písně) */
         .jump-number-btn {
             position: fixed;
-            right: 36px;
+            right: 30px;
             top: 0;
             left: auto;
             bottom: auto;
-            width: 38px;
-            height: 38px;
+            width: 34px;
+            height: 34px;
             border-radius: 999px;
             background-color: var(--card-bg);
-            color: var(--accent-color);
-            border: 1.5px solid var(--accent-color);
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
+            color: var(--song-number-color);
+            border: 1px solid color-mix(in srgb, var(--song-number-color) 65%, var(--border-color));
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
             font-family: 'IBM Plex Mono', monospace;
-            font-size: 17px;
+            font-size: 15px;
             font-weight: 700;
             line-height: 1;
             display: flex;
@@ -328,11 +328,12 @@
             user-select: none;
             touch-action: manipulation;
             will-change: transform;
-            transition: background-color 0.15s ease, box-shadow 0.15s ease;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
         }
 
         .jump-number-btn:hover {
             background-color: var(--card-hover);
+            border-color: var(--song-number-color);
         }
 
         body.in-detail-view .jump-number-btn,
@@ -343,14 +344,14 @@
         /* Plovoucí okénko pro zadání čísla písně */
         .jump-number-box {
             position: fixed;
-            right: 36px;
-            bottom: 52px;
+            right: 30px;
+            bottom: 48px;
             z-index: 3000;
             background-color: var(--card-bg);
-            border: 1.5px solid var(--accent-color);
+            border: 1px solid color-mix(in srgb, var(--song-number-color) 70%, var(--border-color));
             border-radius: 10px;
             padding: 5px 6px;
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.56);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.44);
             display: none;
             align-items: center;
             animation: jumpBoxIn 0.13s cubic-bezier(0.22, 1, 0.36, 1);
@@ -388,7 +389,7 @@
         }
 
         .jump-number-input:focus {
-            border-color: var(--accent-color);
+            border-color: var(--song-number-color);
         }
 
         .jump-number-input.error {
@@ -407,7 +408,7 @@
 
         .jump-number-submit {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: var(--accent-color);
+            background-color: var(--song-number-color);
             color: #121212;
             border: none;
             border-radius: 6px;
@@ -1062,12 +1063,12 @@
             const listEl = document.getElementById('song-list');
             if (!btn || !listEl) return 0;
 
-            const btnH = btn.offsetHeight || 38;
-            const fixedBottomOffset = 6;
+            const btnH = btn.offsetHeight || 34;
+            const fixedBottomOffset = 8;
             const fixedTop = window.innerHeight - fixedBottomOffset - btnH;
 
             const listRect = listEl.getBoundingClientRect();
-            const stopBottomTop = listRect.bottom - btnH - 2;
+            const stopBottomTop = listRect.bottom - btnH - 4;
 
             if (listRect.height > 0 && stopBottomTop < fixedTop) {
                 return Math.round(stopBottomTop);

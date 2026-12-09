@@ -301,44 +301,39 @@
             font-weight: 600;
         }
 
-        /* Pohyblivé plovoucí kolečko pro zadání čísla písně */
+        /* Pevné kolečko pro zadání čísla písně (mimo šipky ❯, zastaví se u poslední písně) */
         .jump-number-btn {
             position: fixed;
-            left: 16px;
-            bottom: 14px;
-            width: 36px;
-            height: 36px;
+            right: 26px;
+            bottom: 18px;
+            width: 42px;
+            height: 42px;
             border-radius: 999px;
             background-color: var(--card-bg);
             color: var(--accent-color);
             border: 1.5px solid var(--accent-color);
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
             font-family: 'IBM Plex Mono', monospace;
-            font-size: 12px;
+            font-size: 14px;
             font-weight: 700;
             line-height: 1;
             display: flex;
             align-items: center;
             justify-content: center;
-            cursor: grab;
+            cursor: pointer;
             z-index: 2500;
             -webkit-user-select: none;
             user-select: none;
-            touch-action: none;
+            touch-action: manipulation;
             transition: transform 0.14s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-        }
-
-        .jump-number-btn.dragging {
-            cursor: grabbing;
-            transform: scale(1.08);
-            transition: none;
         }
 
         .jump-number-btn:hover {
             background-color: var(--card-hover);
+            transform: scale(1.04);
         }
 
-        .jump-number-btn:not(.dragging):active {
+        .jump-number-btn:active {
             transform: scale(0.94);
         }
 
@@ -350,8 +345,8 @@
         /* Plovoucí okénko pro zadání čísla písně */
         .jump-number-box {
             position: fixed;
-            left: 16px;
-            bottom: 56px;
+            right: 26px;
+            bottom: 68px;
             z-index: 3000;
             background-color: var(--card-bg);
             border: 1.5px solid var(--accent-color);
@@ -808,11 +803,12 @@
         </form>
     </div>
 
-    <!-- POHYBLIVÉ PLOVOUCÍ KOLEČKO PRO ZADÁNÍ ČÍSLA PÍSNĚ -->
+    <!-- PEVNÉ PLOVOUCÍ KOLEČKO PRO ZADÁNÍ ČÍSLA PÍSNĚ -->
     <button type="button"
             id="jump-number-btn"
             class="jump-number-btn"
-            title="Přejít na píseň podle čísla (přetažením posuneš)">#</button>
+            onclick="toggleJumpNumberBox(event)"
+            title="Přejít na píseň podle čísla">#</button>
 
     <div class="main-container">
         <header id="main-header">
@@ -904,11 +900,6 @@
         let isAnimating = false;
         let activeChordElement = null;
         let activeSongRequestId = 0;
-
-        // Stav pohyblivého kolečka
-        const JUMP_BTN_POS_KEY = 'jump_number_btn_pos_v1';
-        let jumpBtnDragState = null;
-        let suppressNextJumpBtnClick = false;
 
         const SECRET_HOLD_DURATION_MS = 2000;
         const SECRET_WAVE_DELAY_MS = 350;
@@ -1064,152 +1055,32 @@
             }
         }
 
-        function clampJumpBtnCoords(left, top) {
+        // Zafixování kolečka na obrazovce, které se „zasekne“ s koncem seznamu písní
+        function syncJumpBtnToSongListEnd() {
             const btn = document.getElementById('jump-number-btn');
-            const btnW = btn ? btn.offsetWidth || 36 : 36;
-            const btnH = btn ? btn.offsetHeight || 36 : 36;
-            const margin = 8;
+            const listEl = document.getElementById('song-list');
+            if (!btn || !listEl || isDetailViewActive()) return;
 
-            const maxLeft = Math.max(margin, window.innerWidth - btnW - margin);
-            const maxTop = Math.max(margin, window.innerHeight - btnH - margin);
+            const btnH = btn.offsetHeight || 42;
+            const fixedBottomOffset = 18;
+            const fixedTop = window.innerHeight - fixedBottomOffset - btnH;
 
-            let clampedLeft = Math.min(maxLeft, Math.max(margin, left));
-            let clampedTop = Math.min(maxTop, Math.max(margin, top));
+            const listRect = listEl.getBoundingClientRect();
+            const stopBottomTop = listRect.bottom - btnH - 6;
 
-            // Zastavení u spodní pravé oblasti, aby kolečko nepřejelo do tajného režimu
-            const footerEl = document.getElementById('main-footer');
-            const footerRect = footerEl ? footerEl.getBoundingClientRect() : null;
-            const secretZoneTop = footerRect ? footerRect.top - 10 : window.innerHeight - 44;
-            const secretZoneLeft = window.innerWidth * 0.72 - btnW;
-
-            if (clampedTop + btnH > secretZoneTop && clampedLeft > secretZoneLeft) {
-                clampedLeft = Math.min(clampedLeft, Math.max(margin, secretZoneLeft));
+            let targetTop = fixedTop;
+            if (listRect.height > 0 && stopBottomTop < fixedTop) {
+                targetTop = stopBottomTop;
             }
 
-            return { left: Math.round(clampedLeft), top: Math.round(clampedTop) };
-        }
-
-        function applyJumpBtnCoords(coords, save = false) {
-            const btn = document.getElementById('jump-number-btn');
-            if (!btn || !coords) return;
-
-            const safe = clampJumpBtnCoords(coords.left, coords.top);
-            btn.style.left = `${safe.left}px`;
-            btn.style.top = `${safe.top}px`;
-            btn.style.right = 'auto';
+            btn.style.top = `${Math.round(targetTop)}px`;
             btn.style.bottom = 'auto';
-
-            if (save) {
-                try {
-                    localStorage.setItem(JUMP_BTN_POS_KEY, JSON.stringify(safe));
-                } catch (e) {}
-            }
+            btn.style.right = '26px';
+            btn.style.left = 'auto';
 
             if (isJumpNumberBoxOpen()) {
                 positionJumpNumberBox();
             }
-        }
-
-        function initJumpNumberBtn() {
-            const btn = document.getElementById('jump-number-btn');
-            if (!btn) return;
-
-            let restored = false;
-            try {
-                const raw = localStorage.getItem(JUMP_BTN_POS_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (parsed && typeof parsed.left === 'number' && typeof parsed.top === 'number') {
-                        applyJumpBtnCoords(parsed, false);
-                        restored = true;
-                    }
-                }
-            } catch (e) {}
-
-            if (!restored) {
-                const defaultCoords = clampJumpBtnCoords(16, window.innerHeight - 14 - 36);
-                applyJumpBtnCoords(defaultCoords, false);
-            }
-
-            const onPointerDown = (e) => {
-                if (isDetailViewActive()) return;
-                if (e.type === 'mousedown' && e.button !== 0) return;
-
-                const pt = e.touches && e.touches.length > 0 ? e.touches[0] : e;
-                const rect = btn.getBoundingClientRect();
-
-                jumpBtnDragState = {
-                    startX: pt.clientX,
-                    startY: pt.clientY,
-                    originLeft: rect.left,
-                    originTop: rect.top,
-                    moved: false
-                };
-            };
-
-            const onPointerMove = (e) => {
-                if (!jumpBtnDragState) return;
-                const pt = e.touches && e.touches.length > 0 ? e.touches[0] : e;
-                const dx = pt.clientX - jumpBtnDragState.startX;
-                const dy = pt.clientY - jumpBtnDragState.startY;
-
-                if (!jumpBtnDragState.moved && Math.hypot(dx, dy) > 6) {
-                    jumpBtnDragState.moved = true;
-                    btn.classList.add('dragging');
-                    hideJumpNumberBox();
-                }
-
-                if (jumpBtnDragState.moved) {
-                    if (e.cancelable) e.preventDefault();
-                    applyJumpBtnCoords({
-                        left: jumpBtnDragState.originLeft + dx,
-                        top: jumpBtnDragState.originTop + dy
-                    }, false);
-                }
-            };
-
-            const onPointerUp = () => {
-                if (!jumpBtnDragState) return;
-                const wasMoved = jumpBtnDragState.moved;
-                jumpBtnDragState = null;
-                btn.classList.remove('dragging');
-
-                if (wasMoved) {
-                    suppressNextJumpBtnClick = true;
-                    const rect = btn.getBoundingClientRect();
-                    applyJumpBtnCoords({ left: rect.left, top: rect.top }, true);
-                    setTimeout(() => {
-                        suppressNextJumpBtnClick = false;
-                    }, 50);
-                }
-            };
-
-            btn.addEventListener('mousedown', onPointerDown);
-            btn.addEventListener('touchstart', onPointerDown, { passive: true });
-
-            document.addEventListener('mousemove', onPointerMove, { passive: false });
-            document.addEventListener('touchmove', onPointerMove, { passive: false });
-
-            document.addEventListener('mouseup', onPointerUp);
-            document.addEventListener('touchend', onPointerUp);
-            document.addEventListener('touchcancel', onPointerUp);
-
-            btn.addEventListener('click', (e) => {
-                if (suppressNextJumpBtnClick) {
-                    suppressNextJumpBtnClick = false;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    return;
-                }
-                toggleJumpNumberBox(e);
-            });
-
-            window.addEventListener('resize', () => {
-                const rect = btn.getBoundingClientRect();
-                if (rect.width > 0 && rect.height > 0) {
-                    applyJumpBtnCoords({ left: rect.left, top: rect.top }, false);
-                }
-            });
         }
 
         function positionJumpNumberBox() {
@@ -1225,10 +1096,7 @@
             const boxW = boxRect.width || 106;
             const boxH = boxRect.height || 40;
 
-            let left = btnRect.left;
-            if (left + boxW > window.innerWidth - margin) {
-                left = btnRect.right - boxW;
-            }
+            let left = btnRect.right - boxW;
             left = Math.max(margin, Math.min(window.innerWidth - boxW - margin, left));
 
             let top = btnRect.top - boxH - gap;
@@ -1262,6 +1130,7 @@
                 return;
             }
 
+            syncJumpBtnToSongListEnd();
             input.classList.remove('error');
             input.value = '';
             input.max = dataSource.length > 0 ? String(dataSource.length) : '';
@@ -1675,7 +1544,10 @@
             checkAgeGate();
             initTheme();
             initLyricsOnlyMode();
-            initJumpNumberBtn();
+            syncJumpBtnToSongListEnd();
+
+            window.addEventListener('scroll', syncJumpBtnToSongListEnd, { passive: true });
+            window.addEventListener('resize', syncJumpBtnToSongListEnd, { passive: true });
 
             const cachedSongs = localStorage.getItem('cached_songs');
             if (cachedSongs) {
@@ -1955,6 +1827,7 @@
             const listContainer = document.getElementById('song-list');
             if (songs.length === 0) {
                 listContainer.innerHTML = '';
+                requestAnimationFrame(syncJumpBtnToSongListEnd);
                 return;
             }
             
@@ -1971,6 +1844,8 @@
                     </div>
                 `;
             }).join('');
+
+            requestAnimationFrame(syncJumpBtnToSongListEnd);
         }
 
         function filterSongs() {
@@ -2148,6 +2023,7 @@
             if (!fromPopState) {
                 window.scrollTo(0, 0);
             }
+            requestAnimationFrame(syncJumpBtnToSongListEnd);
         }
 
         function highlightChords(text) {

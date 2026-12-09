@@ -304,17 +304,17 @@
         /* Plovoucí kolečko vlevo dole pro zadání čísla písně */
         .jump-number-btn {
             position: fixed;
-            left: 14px;
-            bottom: 16px;
-            width: 44px;
-            height: 44px;
+            left: 12px;
+            bottom: 14px;
+            width: 36px;
+            height: 36px;
             border-radius: 999px;
             background-color: var(--card-bg);
             color: var(--accent-color);
             border: 1.5px solid var(--accent-color);
-            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
             font-family: 'IBM Plex Mono', monospace;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 700;
             line-height: 1;
             display: flex;
@@ -345,25 +345,23 @@
         /* Plovoucí okénko pro zadání čísla písně */
         .jump-number-box {
             position: fixed;
-            left: 14px;
-            bottom: 68px;
+            left: 12px;
+            bottom: 56px;
             z-index: 3000;
             background-color: var(--card-bg);
             border: 1.5px solid var(--accent-color);
-            border-radius: 12px;
-            padding: 8px 10px;
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58);
+            border-radius: 10px;
+            padding: 5px 6px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.56);
             display: none;
-            flex-direction: column;
-            gap: 5px;
-            min-width: 168px;
+            align-items: center;
             animation: jumpBoxIn 0.13s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         @keyframes jumpBoxIn {
             from {
                 opacity: 0;
-                transform: translateY(6px) scale(0.96);
+                transform: translateY(5px) scale(0.96);
             }
             to {
                 opacity: 1;
@@ -374,24 +372,29 @@
         .jump-number-form {
             display: flex;
             align-items: center;
-            gap: 5px;
+            gap: 4px;
         }
 
         .jump-number-input {
-            width: 82px;
+            width: 58px;
             font-family: 'IBM Plex Mono', monospace;
-            font-size: 15px;
+            font-size: 13.5px;
             font-weight: 700;
-            padding: 5px 8px;
-            border-radius: 7px;
+            padding: 4px 6px;
+            border-radius: 6px;
             border: 1px solid var(--border-color);
             background-color: var(--bg-color);
             color: var(--text-color);
             outline: none;
+            text-align: center;
         }
 
         .jump-number-input:focus {
             border-color: var(--accent-color);
+        }
+
+        .jump-number-input.error {
+            border-color: #ff4d42;
         }
 
         /* Skrytí šipek u input[type=number] */
@@ -409,37 +412,21 @@
             background-color: var(--accent-color);
             color: #121212;
             border: none;
-            border-radius: 7px;
-            padding: 6px 10px;
-            font-size: 12.5px;
-            font-weight: 700;
+            border-radius: 6px;
+            width: 28px;
+            height: 26px;
+            font-size: 14px;
+            font-weight: 800;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             cursor: pointer;
-            white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .jump-number-submit:active {
-            transform: scale(0.96);
-        }
-
-        .jump-number-close {
-            background: transparent;
-            border: none;
-            color: var(--muted-text);
-            font-size: 14px;
-            padding: 2px 4px;
-            cursor: pointer;
-            line-height: 1;
-        }
-
-        .jump-number-hint {
-            font-size: 10.5px;
-            color: var(--muted-text);
-            line-height: 1.2;
-        }
-
-        .jump-number-hint.error {
-            color: #ff4d42;
-            font-weight: 600;
+            transform: scale(0.95);
         }
 
         /* Detail Písně */
@@ -810,12 +797,10 @@
                    inputmode="numeric"
                    pattern="[0-9]*"
                    min="1"
-                   placeholder="Číslo"
+                   placeholder="#"
                    aria-label="Číslo písně">
-            <button type="submit" class="jump-number-submit">OK</button>
-            <button type="button" class="jump-number-close" onclick="hideJumpNumberBox()" title="Zavřít">✕</button>
+            <button type="submit" class="jump-number-submit" title="Potvrdit">✓</button>
         </form>
-        <div id="jump-number-hint" class="jump-number-hint">Zadej číslo písně</div>
     </div>
 
     <!-- PLOVOUCÍ KOLEČKO VLEVO DOLŮ -->
@@ -1076,7 +1061,6 @@
 
             const box = document.getElementById('jump-number-box');
             const input = document.getElementById('jump-number-input');
-            const hint = document.getElementById('jump-number-hint');
             const dataSource = isInSecretMode ? secretSongs : allSongs;
             if (!box || !input) return;
 
@@ -1086,12 +1070,7 @@
                 return;
             }
 
-            if (hint) {
-                hint.classList.remove('error');
-                hint.textContent = dataSource.length > 0
-                    ? `Zadej číslo (1–${dataSource.length})`
-                    : 'Zadej číslo písně';
-            }
+            input.classList.remove('error');
             input.value = '';
             input.max = dataSource.length > 0 ? String(dataSource.length) : '';
             box.style.display = 'flex';
@@ -1105,22 +1084,21 @@
             const box = document.getElementById('jump-number-box');
             const input = document.getElementById('jump-number-input');
             if (box) box.style.display = 'none';
-            if (input) input.blur();
+            if (input) {
+                input.classList.remove('error');
+                input.blur();
+            }
         }
 
         function submitSongNumber(event) {
             if (event) event.preventDefault();
             const input = document.getElementById('jump-number-input');
-            const hint = document.getElementById('jump-number-hint');
             const dataSource = isInSecretMode ? secretSongs : allSongs;
             if (!input || !dataSource || dataSource.length === 0) return;
 
             const num = parseInt(String(input.value || '').trim(), 10);
             if (!Number.isInteger(num) || num < 1 || num > dataSource.length) {
-                if (hint) {
-                    hint.classList.add('error');
-                    hint.textContent = `Zadej číslo 1 až ${dataSource.length}`;
-                }
+                input.classList.add('error');
                 input.focus();
                 input.select();
                 return;

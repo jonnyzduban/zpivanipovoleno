@@ -301,11 +301,11 @@
             font-weight: 600;
         }
 
-        /* Plovoucí kolečko vlevo dole pro zadání čísla písně */
+        /* Plovoucí kolečko vpravo dole (výš nad patičkou) pro zadání čísla písně */
         .jump-number-btn {
             position: fixed;
-            left: 12px;
-            bottom: 14px;
+            right: 12px;
+            bottom: 38px;
             width: 36px;
             height: 36px;
             border-radius: 999px;
@@ -345,8 +345,8 @@
         /* Plovoucí okénko pro zadání čísla písně */
         .jump-number-box {
             position: fixed;
-            left: 12px;
-            bottom: 56px;
+            right: 12px;
+            bottom: 80px;
             z-index: 3000;
             background-color: var(--card-bg);
             border: 1.5px solid var(--accent-color);
@@ -803,7 +803,7 @@
         </form>
     </div>
 
-    <!-- PLOVOUCÍ KOLEČKO VLEVO DOLŮ -->
+    <!-- PLOVOUCÍ KOLEČKO VPRAVO DOLŮ -->
     <button type="button"
             id="jump-number-btn"
             class="jump-number-btn"
@@ -1055,6 +1055,11 @@
             }
         }
 
+        function isJumpNumberBoxOpen() {
+            const box = document.getElementById('jump-number-box');
+            return Boolean(box && box.style.display === 'flex');
+        }
+
         function toggleJumpNumberBox(event) {
             if (event) event.stopPropagation();
             if (isDetailViewActive()) return;
@@ -1064,8 +1069,7 @@
             const dataSource = isInSecretMode ? secretSongs : allSongs;
             if (!box || !input) return;
 
-            const isOpen = box.style.display === 'flex';
-            if (isOpen) {
+            if (isJumpNumberBoxOpen()) {
                 hideJumpNumberBox();
                 return;
             }
@@ -1535,13 +1539,16 @@
             });
 
             document.addEventListener('click', (e) => {
+                if (isJumpNumberBoxOpen() && !e.target.closest('#jump-number-box') && !e.target.closest('#jump-number-btn')) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    hideJumpNumberBox();
+                    return;
+                }
                 if (!e.target.closest('.chord') && !e.target.closest('#chord-popover')) {
                     hideChordDiagram();
                 }
-                if (!e.target.closest('#jump-number-box') && !e.target.closest('#jump-number-btn')) {
-                    hideJumpNumberBox();
-                }
-            });
+            }, true);
 
             contentElem.addEventListener('scroll', () => {
                 hideChordDiagram();

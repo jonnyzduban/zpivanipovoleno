@@ -301,7 +301,7 @@
             font-weight: 600;
         }
 
-        /* Pevné kolečko pro zadání čísla písně (výraznější barva než minule, ale pořád ztlumená) */
+        /* Bublina pro zadání čísla písně (výraznější tlumená barva) */
         .jump-number-btn {
             position: fixed;
             right: 30px;
@@ -348,26 +348,31 @@
             display: none !important;
         }
 
-        /* Kompaktní okénko pro zadání čísla písně (1-1000, potvrzení Enterem nebo kliknutím na zadané číslo) */
-        .jump-number-box {
+        /* Vlastní číselná klávesnice bez systémového zadávání */
+        .custom-numpad {
             position: fixed;
-            right: 30px;
-            bottom: 48px;
-            z-index: 3000;
+            right: 12px;
+            bottom: 52px;
+            z-index: 3200;
+            width: 196px;
             background-color: var(--card-bg);
             border: 1px solid color-mix(in srgb, var(--song-number-color) 46%, var(--border-color));
-            border-radius: 8px;
-            padding: 3px 4px;
-            box-shadow: 0 7px 18px rgba(0, 0, 0, 0.4);
+            border-radius: 12px;
+            padding: 7px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
             display: none;
-            align-items: center;
-            animation: jumpBoxIn 0.13s cubic-bezier(0.22, 1, 0.36, 1);
+            flex-direction: column;
+            gap: 6px;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+            animation: numpadIn 0.13s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        @keyframes jumpBoxIn {
+        @keyframes numpadIn {
             from {
                 opacity: 0;
-                transform: translateY(5px) scale(0.96);
+                transform: translateY(6px) scale(0.96);
             }
             to {
                 opacity: 1;
@@ -375,50 +380,75 @@
             }
         }
 
-        .jump-number-form {
+        .numpad-display {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 7px;
+            padding: 5px 8px;
+            min-height: 28px;
             display: flex;
             align-items: center;
-        }
-
-        .jump-number-input {
-            width: 48px;
+            justify-content: center;
             font-family: 'IBM Plex Mono', monospace;
-            font-size: 13px;
+            font-size: 15px;
             font-weight: 700;
-            padding: 3px 4px;
-            border-radius: 5px;
-            border: 1px solid color-mix(in srgb, var(--song-number-color) 46%, var(--border-color));
-            background-color: var(--bg-color);
-            color: color-mix(in srgb, var(--song-number-color) 66%, var(--muted-text));
-            outline: none;
-            text-align: center;
             font-variant-numeric: tabular-nums;
+            color: color-mix(in srgb, var(--song-number-color) 72%, var(--text-color));
+            letter-spacing: 0.04em;
         }
 
-        .jump-number-input::placeholder {
-            color: color-mix(in srgb, var(--song-number-color) 50%, var(--muted-text));
+        .numpad-display.empty {
+            color: var(--muted-text);
+            font-weight: 500;
+            font-size: 12px;
         }
 
-        .jump-number-input:focus,
-        .jump-number-input:active {
-            border-color: color-mix(in srgb, var(--song-number-color) 46%, var(--border-color));
-            color: color-mix(in srgb, var(--song-number-color) 66%, var(--muted-text));
-            outline: none;
-        }
-
-        .jump-number-input.error {
+        .numpad-display.error {
             border-color: #ff4d42;
             color: #ff4d42;
         }
 
-        /* Skrytí šipek u input[type=number] */
-        .jump-number-input::-webkit-outer-spin-button,
-        .jump-number-input::-webkit-inner-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
+        .numpad-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
         }
-        .jump-number-input[type=number] {
-            -moz-appearance: textfield;
+
+        .numpad-key {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 15px;
+            font-weight: 700;
+            height: 36px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            outline: none;
+            touch-action: manipulation;
+            transition: background-color 0.1s ease, transform 0.08s ease;
+        }
+
+        .numpad-key:active {
+            background-color: var(--card-hover);
+            transform: scale(0.95);
+        }
+
+        .numpad-key.numpad-back {
+            font-size: 14px;
+            color: var(--muted-text);
+        }
+
+        .numpad-key.numpad-enter {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            background-color: color-mix(in srgb, var(--song-number-color) 72%, var(--card-bg));
+            color: #121212;
+            border-color: color-mix(in srgb, var(--song-number-color) 55%, var(--border-color));
         }
 
         /* Detail Písně */
@@ -780,34 +810,30 @@
         <div id="chord-popover-note" class="chord-popover-note"></div>
     </div>
 
-    <!-- KOMPAKTNÍ OKÉNKO PRO ZADÁNÍ ČÍSLA PÍSNĚ -->
-    <div id="jump-number-box" class="jump-number-box" onclick="event.stopPropagation()">
-        <form class="jump-number-form" autocomplete="off" onsubmit="submitSongNumber(event)">
-            <input type="number"
-                   id="jump-number-input"
-                   name="song-jump-num"
-                   class="jump-number-input"
-                   inputmode="numeric"
-                   enterkeyhint="go"
-                   autocomplete="off"
-                   autocorrect="off"
-                   autocapitalize="off"
-                   spellcheck="false"
-                   min="1"
-                   max="1000"
-                   placeholder="#"
-                   aria-label="Číslo písně"
-                   onfocus="this.dataset.wasFocusedBeforeClick = '1'"
-                   onblur="delete this.dataset.wasFocusedBeforeClick"
-                   onclick="handleJumpNumberInputClick(event)">
-        </form>
+    <!-- VLASTNÍ ČÍSELNÁ KLÁVESNICE (BEZ SYSTÉMOVÉHO ZADÁVÁNÍ) -->
+    <div id="custom-numpad" class="custom-numpad" onclick="event.stopPropagation()">
+        <div id="numpad-display" class="numpad-display empty">číslo písně</div>
+        <div class="numpad-grid">
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('1')">1</button>
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('2')">2</button>
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('3')">3</button>
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('4')">4</button>
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('5')">5</button>
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('6')">6</button>
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('7')">7</button>
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('8')">8</button>
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('9')">9</button>
+            <button type="button" class="numpad-key numpad-back" onclick="numpadBackspace()" title="Zpět">⌫</button>
+            <button type="button" class="numpad-key" onclick="numpadPressDigit('0')">0</button>
+            <button type="button" class="numpad-key numpad-enter" onclick="numpadSubmit()" title="Odeslat">↵</button>
+        </div>
     </div>
 
     <!-- PEVNÉ PLOVOUCÍ KOLEČKO PRO ZADÁNÍ ČÍSLA PÍSNĚ -->
     <button type="button"
             id="jump-number-btn"
             class="jump-number-btn"
-            onclick="toggleJumpNumberBox(event)"
+            onclick="toggleNumpad(event)"
             title="Přejít na píseň podle čísla">#</button>
 
     <div class="main-container">
@@ -900,6 +926,9 @@
         let isAnimating = false;
         let activeChordElement = null;
         let activeSongRequestId = 0;
+
+        // Stav pro vlastní číselnou klávesnici
+        let numpadValue = '';
 
         // Stav pro plynulé kotvení kolečka bez ulítávání při rychlém skrolování
         let jumpBtnRafId = null;
@@ -1055,7 +1084,7 @@
         function setDetailViewClass(active) {
             document.body.classList.toggle('in-detail-view', Boolean(active));
             if (active) {
-                hideJumpNumberBox();
+                hideNumpad();
             }
         }
 
@@ -1068,7 +1097,6 @@
             const fixedBottomOffset = 8;
             const fixedTop = window.innerHeight - fixedBottomOffset - btnH;
 
-            // V tajném režimu s málo písněmi držíme kolečko dole u spodního okraje (jako by tam byl neviditelný seznam)
             if (isInSecretMode) {
                 return Math.round(fixedTop);
             }
@@ -1089,8 +1117,8 @@
             btn.style.transform = `translate3d(0, ${targetY}px, 0)`;
             if (lastJumpBtnY !== targetY) {
                 lastJumpBtnY = targetY;
-                if (isJumpNumberBoxOpen()) {
-                    positionJumpNumberBox();
+                if (isNumpadOpen()) {
+                    positionNumpad();
                 }
             }
         }
@@ -1106,104 +1134,101 @@
             });
         }
 
-        function positionJumpNumberBox() {
+        function positionNumpad() {
             const btn = document.getElementById('jump-number-btn');
-            const box = document.getElementById('jump-number-box');
-            if (!btn || !box) return;
+            const pad = document.getElementById('custom-numpad');
+            if (!btn || !pad) return;
 
             const btnRect = btn.getBoundingClientRect();
-            const boxRect = box.getBoundingClientRect();
+            const padRect = pad.getBoundingClientRect();
             const margin = 8;
             const gap = 8;
 
-            const boxW = boxRect.width || 58;
-            const boxH = boxRect.height || 32;
+            const padW = padRect.width || 196;
+            const padH = padRect.height || 196;
 
-            let left = btnRect.right - boxW;
-            left = Math.max(margin, Math.min(window.innerWidth - boxW - margin, left));
+            let left = btnRect.right - padW;
+            left = Math.max(margin, Math.min(window.innerWidth - padW - margin, left));
 
-            let top = btnRect.top - boxH - gap;
+            let top = btnRect.top - padH - gap;
             if (top < margin) {
                 top = btnRect.bottom + gap;
             }
-            top = Math.max(margin, Math.min(window.innerHeight - boxH - margin, top));
+            top = Math.max(margin, Math.min(window.innerHeight - padH - margin, top));
 
-            box.style.left = `${Math.round(left)}px`;
-            box.style.top = `${Math.round(top)}px`;
-            box.style.right = 'auto';
-            box.style.bottom = 'auto';
+            pad.style.left = `${Math.round(left)}px`;
+            pad.style.top = `${Math.round(top)}px`;
+            pad.style.right = 'auto';
+            pad.style.bottom = 'auto';
         }
 
-        function isJumpNumberBoxOpen() {
-            const box = document.getElementById('jump-number-box');
-            return Boolean(box && box.style.display === 'flex');
+        function isNumpadOpen() {
+            const pad = document.getElementById('custom-numpad');
+            return Boolean(pad && pad.style.display === 'flex');
         }
 
-        function toggleJumpNumberBox(event) {
+        function updateNumpadDisplay(isError = false) {
+            const display = document.getElementById('numpad-display');
+            if (!display) return;
+
+            display.classList.toggle('error', Boolean(isError));
+            if (numpadValue.length > 0) {
+                display.textContent = numpadValue;
+                display.classList.remove('empty');
+            } else {
+                display.textContent = 'číslo písně';
+                display.classList.add('empty');
+            }
+        }
+
+        function toggleNumpad(event) {
             if (event) event.stopPropagation();
             if (isDetailViewActive()) return;
 
-            const box = document.getElementById('jump-number-box');
-            const input = document.getElementById('jump-number-input');
-            const dataSource = isInSecretMode ? secretSongs : allSongs;
-            if (!box || !input) return;
+            const pad = document.getElementById('custom-numpad');
+            if (!pad) return;
 
-            if (isJumpNumberBoxOpen()) {
-                hideJumpNumberBox();
+            if (isNumpadOpen()) {
+                hideNumpad();
                 return;
             }
 
             applyJumpBtnY(computeJumpBtnTargetY());
-            input.classList.remove('error');
-            input.value = '';
-            delete input.dataset.wasFocusedBeforeClick;
-            const maxAllowed = dataSource.length > 0 ? Math.min(1000, dataSource.length) : 1000;
-            input.max = String(maxAllowed);
-            box.style.display = 'flex';
-            positionJumpNumberBox();
-
-            requestAnimationFrame(() => {
-                input.focus();
-            });
+            numpadValue = '';
+            updateNumpadDisplay(false);
+            pad.style.display = 'flex';
+            positionNumpad();
         }
 
-        function hideJumpNumberBox() {
-            const box = document.getElementById('jump-number-box');
-            const input = document.getElementById('jump-number-input');
-            if (box) box.style.display = 'none';
-            if (input) {
-                input.classList.remove('error');
-                delete input.dataset.wasFocusedBeforeClick;
-                input.blur();
-            }
+        function hideNumpad() {
+            const pad = document.getElementById('custom-numpad');
+            if (pad) pad.style.display = 'none';
+            numpadValue = '';
+            updateNumpadDisplay(false);
         }
 
-        function handleJumpNumberInputClick(event) {
-            if (event) event.stopPropagation();
-            const input = document.getElementById('jump-number-input');
-            if (!input) return;
-
-            const hasValue = String(input.value || '').trim().length > 0;
-            if (hasValue && input.dataset.wasFocusedBeforeClick === '1') {
-                event.preventDefault();
-                submitSongNumber();
-            } else {
-                input.dataset.wasFocusedBeforeClick = '1';
-            }
+        function numpadPressDigit(digit) {
+            if (numpadValue.length >= 4) return;
+            if (numpadValue === '' && digit === '0') return;
+            numpadValue += String(digit);
+            updateNumpadDisplay(false);
         }
 
-        function submitSongNumber(event) {
-            if (event) event.preventDefault();
-            const input = document.getElementById('jump-number-input');
+        function numpadBackspace() {
+            if (numpadValue.length === 0) return;
+            numpadValue = numpadValue.slice(0, -1);
+            updateNumpadDisplay(false);
+        }
+
+        function numpadSubmit() {
             const dataSource = isInSecretMode ? secretSongs : allSongs;
-            if (!input || !dataSource || dataSource.length === 0) return;
+            if (!dataSource || dataSource.length === 0) return;
 
             const maxAllowed = Math.min(1000, dataSource.length);
-            const num = parseInt(String(input.value || '').trim(), 10);
-            if (!Number.isInteger(num) || num < 1 || num > maxAllowed) {
-                input.classList.add('error');
-                input.focus();
-                input.select();
+            const num = parseInt(numpadValue, 10);
+
+            if (!numpadValue || !Number.isInteger(num) || num < 1 || num > maxAllowed) {
+                updateNumpadDisplay(true);
                 return;
             }
 
@@ -1211,7 +1236,7 @@
             const song = dataSource[index];
             if (!song) return;
 
-            hideJumpNumberBox();
+            hideNumpad();
             currentSongIndex = index;
             history.pushState({ view: 'detail', isSecret: isInSecretMode }, '', '#detail');
             showDetailUI(song, num);
@@ -1642,10 +1667,10 @@
             });
 
             document.addEventListener('click', (e) => {
-                if (isJumpNumberBoxOpen() && !e.target.closest('#jump-number-box') && !e.target.closest('#jump-number-btn')) {
+                if (isNumpadOpen() && !e.target.closest('#custom-numpad') && !e.target.closest('#jump-number-btn')) {
                     e.preventDefault();
                     e.stopPropagation();
-                    hideJumpNumberBox();
+                    hideNumpad();
                     return;
                 }
                 if (!e.target.closest('.chord') && !e.target.closest('#chord-popover')) {
@@ -2193,10 +2218,8 @@
             const holdStartedAt = performance.now();
             let wavesUnlocked = false;
 
-            // Vibrace začínají okamžitě při stisknutí
             triggerImmediateVibrationPulse(90, 220);
 
-            // Efekt vodní hladiny se spustí až o chvilku později, aby nebylo hned jasné, že jde o tajné místo
             secretWaveDelayTimeout = setTimeout(() => {
                 if (!secretHoldActive || isInSecretMode || isDetailViewActive()) return;
                 wavesUnlocked = true;
@@ -2347,7 +2370,7 @@
             const state = event.state;
             cancelSecretTimer();
             hideChordDiagram();
-            hideJumpNumberBox();
+            hideNumpad();
             document.body.classList.remove('stage-mode');
 
             if (!state || state.view === 'list' || window.location.hash === '') {

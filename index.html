@@ -301,7 +301,7 @@
             font-weight: 600;
         }
 
-        /* Bublina se zobrazením čísla přímo uvnitř */
+        /* Bublina se zobrazením čísla přímo uvnitř (dostupná v seznamu i v detailu) */
         .jump-number-btn {
             position: fixed;
             right: 24px;
@@ -364,16 +364,13 @@
             opacity: 0.92;
         }
 
-        body.in-detail-view .jump-number-btn,
-        body.stage-mode .jump-number-btn {
-            display: none !important;
-        }
-
-        /* Kompaktní vlastní číselná klávesnice s možností roztahování dvěma prsty (limit 0.85x - 1.5x) */
+        /* Kompaktní vlastní číselná klávesnice s kotvením na pravý dolní roh */
         .custom-numpad {
             position: fixed;
-            right: 12px;
-            bottom: 56px;
+            left: 0;
+            top: 0;
+            right: auto;
+            bottom: auto;
             z-index: 3200;
             width: 168px;
             background-color: var(--card-bg);
@@ -387,18 +384,7 @@
             user-select: none;
             touch-action: none;
             transform-origin: bottom right;
-            animation: numpadIn 0.13s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-
-        @keyframes numpadIn {
-            from {
-                opacity: 0;
-                transform: scale(calc(var(--numpad-scale, 1) * 0.94));
-            }
-            to {
-                opacity: 1;
-                transform: scale(var(--numpad-scale, 1));
-            }
+            will-change: left, top, transform;
         }
 
         .numpad-grid {
@@ -803,7 +789,7 @@
         <div id="chord-popover-note" class="chord-popover-note"></div>
     </div>
 
-    <!-- KOMPAKTNÍ VLASTNÍ ČÍSELNÁ KLÁVESNICE (ROZTAŽITELNÁ DVĚMA PRSTY S LIMITEM) -->
+    <!-- KOMPAKTNÍ VLASTNÍ ČÍSELNÁ KLÁVESNICE (KOTVENÁ NA PRAVÝ DOLNÍ ROH, ROZTAŽITELNÁ DVĚMA PRSTY S LIMITEM) -->
     <div id="custom-numpad" class="custom-numpad" onclick="event.stopPropagation()">
         <div class="numpad-grid">
             <button type="button" class="numpad-key" onclick="numpadPressDigit('1')">1</button>
@@ -821,7 +807,7 @@
         </div>
     </div>
 
-    <!-- BUBLINA S ČÍSLEM PŘÍMO UVNITŘ (NEZAKRÝVÁ JI KLÁVESNICE) -->
+    <!-- BUBLINA S ČÍSLEM PŘÍMO UVNITŘ (V SEZNAMU I V DETAILU PÍSNĚ) -->
     <button type="button"
             id="jump-number-btn"
             class="jump-number-btn"
@@ -1080,9 +1066,6 @@
 
         function setDetailViewClass(active) {
             document.body.classList.toggle('in-detail-view', Boolean(active));
-            if (active) {
-                hideNumpad();
-            }
         }
 
         function initNumpadScale() {
@@ -1118,7 +1101,6 @@
             const pad = document.getElementById('custom-numpad');
             numpadScale = clampNumpadScaleForViewport(scale);
             if (pad) {
-                pad.style.setProperty('--numpad-scale', numpadScale.toFixed(3));
                 pad.style.transform = `scale(${numpadScale.toFixed(3)})`;
             }
             if (shouldSave) {
@@ -1188,13 +1170,14 @@
             const btnW = btn.offsetWidth || 34;
             const margin = 8;
             const rightGap = 12;
+            const inDetail = isDetailViewActive();
 
             if (!isNumpadOpen() || !pad) {
                 const fixedBottomOffset = 8;
                 const fixedTop = window.innerHeight - fixedBottomOffset - btnH;
                 let targetY = fixedTop;
 
-                if (!isInSecretMode && listEl) {
+                if (!inDetail && !isInSecretMode && listEl) {
                     const listRect = listEl.getBoundingClientRect();
                     const stopBottomTop = listRect.bottom - btnH - 4;
                     if (listRect.height > 0 && stopBottomTop < fixedTop) {
@@ -1208,25 +1191,29 @@
                 return;
             }
 
+            // Kotva pravého dolního rohu: při zvětšování roste doleva/nahoru, při zmenšování se stahuje k tomuto rohu a neujíždí doprava
+            const anchorRight = window.innerWidth - rightGap;
+            const anchorBottom = window.innerHeight - rightGap;
             const padSize = getNumpadRenderedSize();
             const padW = padSize.width;
             const padH = padSize.height;
             const bubbleGap = 8;
 
-            let padLeft = window.innerWidth - rightGap - padW;
-            padLeft = Math.max(margin, padLeft);
-
-            let padTop = window.innerHeight - rightGap - padH;
-            padTop = Math.max(margin + btnH + bubbleGap, padTop);
+            const padLeft = anchorRight - padW;
+            const padTop = anchorBottom - padH;
 
             pad.style.left = `${Math.round(padLeft)}px`;
             pad.style.top = `${Math.round(padTop)}px`;
             pad.style.right = 'auto';
             pad.style.bottom = 'auto';
 
-            // Bublina se posune přímo nad klávesnici tak, aby ji klávesnice nikdy nezakryla
+            // Bublina opustí okraj a vycentruje se uprostřed nad klávesnici
+            const padCenterX = padLeft + padW / 2;
+            let btnLeft = padCenterX - btnW / 2;
+            btnLeft = Math.max(margin, Math.min(window.innerWidth - btnW - margin, btnLeft));
+
             let btnTop = padTop - btnH - bubbleGap;
-            if (!isInSecretMode && listEl) {
+            if (!inDetail && !isInSecretMode && listEl) {
                 const listRect = listEl.getBoundingClientRect();
                 const listTopLimit = listRect.top + 2;
                 if (listRect.height > 0 && btnTop < listTopLimit) {
@@ -1235,21 +1222,16 @@
             }
             btnTop = Math.max(margin, btnTop);
 
-            let btnLeft = padLeft + padW - btnW;
-            btnLeft = Math.max(margin, Math.min(window.innerWidth - btnW - margin, btnLeft));
-
             btn.style.left = `${Math.round(btnLeft)}px`;
             btn.style.right = 'auto';
             btn.style.transform = `translate3d(0, ${Math.round(btnTop)}px, 0)`;
         }
 
         function syncJumpBtnToSongListEnd() {
-            if (isDetailViewActive()) return;
             if (jumpBtnRafId !== null) return;
 
             jumpBtnRafId = requestAnimationFrame(() => {
                 jumpBtnRafId = null;
-                if (isDetailViewActive()) return;
                 positionNumpadAndBubble();
             });
         }
@@ -1271,13 +1253,13 @@
             }
 
             requestAnimationFrame(() => {
-                if (!isDetailViewActive()) positionNumpadAndBubble();
+                positionNumpadAndBubble();
             });
         }
 
         function openNumpad() {
             const pad = document.getElementById('custom-numpad');
-            if (!pad || isDetailViewActive()) return;
+            if (!pad) return;
 
             numpadValue = '';
             pad.style.display = 'flex';
@@ -1295,7 +1277,6 @@
 
         function handleBubbleClick(event) {
             if (event) event.stopPropagation();
-            if (isDetailViewActive()) return;
 
             if (isNumpadOpen()) {
                 if (numpadValue.length > 0) {
@@ -1338,9 +1319,13 @@
             const song = dataSource[index];
             if (!song) return;
 
+            const wasInDetail = isDetailViewActive();
             hideNumpad();
             currentSongIndex = index;
-            history.pushState({ view: 'detail', isSecret: isInSecretMode }, '', '#detail');
+
+            if (!wasInDetail) {
+                history.pushState({ view: 'detail', isSecret: isInSecretMode }, '', '#detail');
+            }
             showDetailUI(song, num);
         }
 
@@ -1887,7 +1872,10 @@
             if (isDetailViewActive()) {
                 hideChordDiagram();
                 document.body.classList.toggle('stage-mode');
-                setTimeout(autoFitFont, 50);
+                setTimeout(() => {
+                    autoFitFont();
+                    positionNumpadAndBubble();
+                }, 50);
             }
         }
 
@@ -2056,6 +2044,7 @@
         async function showDetailUI(song, songNumber) {
             cancelSecretTimer();
             hideChordDiagram();
+            hideNumpad();
             setDetailViewClass(true);
             document.body.classList.remove('stage-mode');
 
@@ -2063,6 +2052,7 @@
             document.getElementById('view-detail').style.display = 'flex';
             document.getElementById('detail-title').innerHTML = `${songNumber}. ${song.formattedName}`;
             document.getElementById('detail-content').scrollLeft = 0;
+            positionNumpadAndBubble();
             
             requestWakeLock();
             await openSongContent(song.url);
@@ -2180,6 +2170,7 @@
 
         async function showListUI(fromPopState = false, restoreSecret = false) {
             hideChordDiagram();
+            hideNumpad();
             setDetailViewClass(false);
             await releaseWakeLock();
             document.body.classList.remove('stage-mode');
@@ -2502,6 +2493,7 @@
                 setDetailViewClass(true);
                 document.getElementById('view-list').style.display = 'none';
                 document.getElementById('view-detail').style.display = 'flex';
+                positionNumpadAndBubble();
             }
         });
 

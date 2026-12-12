@@ -301,7 +301,7 @@
             font-weight: 600;
         }
 
-        /* Bublina se zobrazením čísla přímo uvnitř (dostupná v seznamu i v detailu) */
+        /* Bublina se zobrazením čísla přímo uvnitř */
         .jump-number-btn {
             position: fixed;
             right: 24px;
@@ -330,7 +330,7 @@
             -webkit-user-select: none;
             user-select: none;
             touch-action: manipulation;
-            will-change: transform;
+            will-change: transform, left, top;
             outline: none;
             transition: background-color 0.15s ease, border-color 0.15s ease;
         }
@@ -364,7 +364,7 @@
             opacity: 0.92;
         }
 
-        /* Kompaktní vlastní číselná klávesnice s kotvením na pravý dolní roh */
+        /* Vlastní číselná klávesnice ukotvená v pravém dolním rohu, s úchytem ↔ v levém horním rohu */
         .custom-numpad {
             position: fixed;
             left: 0;
@@ -376,15 +376,40 @@
             background-color: var(--card-bg);
             border: 1px solid color-mix(in srgb, var(--song-number-color) 46%, var(--border-color));
             border-radius: 10px;
-            padding: 5px;
+            padding: 14px 5px 5px 5px;
             box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
             display: none;
             flex-direction: column;
             -webkit-user-select: none;
             user-select: none;
             touch-action: none;
-            transform-origin: bottom right;
-            will-change: left, top, transform;
+            will-change: left, top, width;
+        }
+
+        .numpad-resize-handle {
+            position: absolute;
+            top: 1px;
+            left: 2px;
+            height: 13px;
+            padding: 0 4px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--muted-text);
+            cursor: nwse-resize;
+            touch-action: none;
+            z-index: 5;
+        }
+
+        .numpad-resize-handle:hover,
+        .numpad-resize-handle:active {
+            color: var(--accent-color);
+            background-color: var(--card-hover);
         }
 
         .numpad-grid {
@@ -789,8 +814,9 @@
         <div id="chord-popover-note" class="chord-popover-note"></div>
     </div>
 
-    <!-- KOMPAKTNÍ VLASTNÍ ČÍSELNÁ KLÁVESNICE (KOTVENÁ NA PRAVÝ DOLNÍ ROH, ROZTAŽITELNÁ DVĚMA PRSTY S LIMITEM) -->
+    <!-- VLASTNÍ ČÍSELNÁ KLÁVESNICE (KOTVENÁ NA PRAVÝ DOLNÍ ROH, TAŽENÍ ZA LEVÝ HORNÍ ROH ↔) -->
     <div id="custom-numpad" class="custom-numpad" onclick="event.stopPropagation()">
+        <div id="numpad-resize-handle" class="numpad-resize-handle" title="Táhnutím zvětšíš nebo zmenšíš">↔</div>
         <div class="numpad-grid">
             <button type="button" class="numpad-key" onclick="numpadPressDigit('1')">1</button>
             <button type="button" class="numpad-key" onclick="numpadPressDigit('2')">2</button>
@@ -807,7 +833,7 @@
         </div>
     </div>
 
-    <!-- BUBLINA S ČÍSLEM PŘÍMO UVNITŘ (V SEZNAMU I V DETAILU PÍSNĚ) -->
+    <!-- BUBLINA S ČÍSLEM PŘÍMO UVNITŘ -->
     <button type="button"
             id="jump-number-btn"
             class="jump-number-btn"
@@ -905,16 +931,21 @@
         let activeChordElement = null;
         let activeSongRequestId = 0;
 
-        // Stav pro zadávání přímo v bublině a roztahování klávesnice dvěma prsty
+        // Stav pro zadávání přímo v bublině a změnu šířky klávesnice
         let numpadValue = '';
-        let numpadScale = 1.0;
-        const NUMPAD_MIN_SCALE = 0.85;
-        const NUMPAD_MAX_SCALE = 1.5;
-        const NUMPAD_SCALE_STORAGE_KEY = 'custom_numpad_scale_v1';
-        let pinchStartDistance = 0;
-        let pinchStartScale = 1.0;
+        const NUMPAD_BASE_WIDTH = 168;
+        const NUMPAD_MIN_WIDTH = 142;
+        const NUMPAD_MAX_WIDTH = 260;
+        let numpadWidth = NUMPAD_BASE_WIDTH;
+        const NUMPAD_WIDTH_STORAGE_KEY = 'custom_numpad_width_v1';
 
-        // Stav pro plynulé kotvení bubliny bez ulítávání při rychlém skrolování
+        let isDraggingHandle = false;
+        let dragStartX = 0;
+        let dragStartWidth = NUMPAD_BASE_WIDTH;
+        let pinchStartDistance = 0;
+        let pinchStartWidth = NUMPAD_BASE_WIDTH;
+
+        // Stav pro plynulé kotvení bubliny
         let jumpBtnRafId = null;
 
         const SECRET_HOLD_DURATION_MS = 2000;
@@ -1068,49 +1099,49 @@
             document.body.classList.toggle('in-detail-view', Boolean(active));
         }
 
-        function initNumpadScale() {
-            try {
-                const saved = parseFloat(localStorage.getItem(NUMPAD_SCALE_STORAGE_KEY));
-                if (!Number.isNaN(saved) && saved >= NUMPAD_MIN_SCALE && saved <= NUMPAD_MAX_SCALE) {
-                    numpadScale = saved;
-                }
-            } catch (e) {}
-            applyNumpadScale(numpadScale, false);
+        function clampNumpadWidth(desiredWidth) {
+            const rightMargin = 12;
+            const leftMargin = 8;
+            const maxAllowed = Math.max(NUMPAD_MIN_WIDTH, Math.min(NUMPAD_MAX_WIDTH, window.innerWidth - rightMargin - leftMargin));
+            return Math.min(maxAllowed, Math.max(NUMPAD_MIN_WIDTH, Math.round(desiredWidth)));
         }
 
-        function getNumpadRenderedSize() {
+        function applyNumpadWidth(width, shouldSave = true) {
             const pad = document.getElementById('custom-numpad');
-            if (!pad) return { width: 168, height: 138 };
-            const baseW = pad.offsetWidth || 168;
-            const baseH = pad.offsetHeight || 138;
-            return {
-                width: Math.round(baseW * numpadScale),
-                height: Math.round(baseH * numpadScale)
-            };
-        }
+            numpadWidth = clampNumpadWidth(width);
+            const ratio = numpadWidth / NUMPAD_BASE_WIDTH;
 
-        function clampNumpadScaleForViewport(desiredScale) {
-            const pad = document.getElementById('custom-numpad');
-            const baseW = pad ? (pad.offsetWidth || 168) : 168;
-            const maxFitScale = Math.max(NUMPAD_MIN_SCALE, (window.innerWidth - 16) / baseW);
-            const upperLimit = Math.min(NUMPAD_MAX_SCALE, maxFitScale);
-            return Math.min(upperLimit, Math.max(NUMPAD_MIN_SCALE, desiredScale));
-        }
-
-        function applyNumpadScale(scale, shouldSave = true) {
-            const pad = document.getElementById('custom-numpad');
-            numpadScale = clampNumpadScaleForViewport(scale);
             if (pad) {
-                pad.style.transform = `scale(${numpadScale.toFixed(3)})`;
+                pad.style.width = `${numpadWidth}px`;
+                const keyHeight = Math.round(30 * Math.max(0.85, Math.min(1.45, ratio)));
+                const fontSize = (13.5 * Math.max(0.88, Math.min(1.4, ratio))).toFixed(1);
+                pad.querySelectorAll('.numpad-key').forEach(k => {
+                    k.style.height = `${keyHeight}px`;
+                    if (!k.classList.contains('numpad-enter')) {
+                        k.style.fontSize = `${fontSize}px`;
+                    }
+                });
             }
+
             if (shouldSave) {
                 try {
-                    localStorage.setItem(NUMPAD_SCALE_STORAGE_KEY, numpadScale.toFixed(3));
+                    localStorage.setItem(NUMPAD_WIDTH_STORAGE_KEY, String(numpadWidth));
                 } catch (e) {}
             }
+
             if (isNumpadOpen()) {
                 positionNumpadAndBubble();
             }
+        }
+
+        function initNumpadWidth() {
+            try {
+                const saved = parseInt(localStorage.getItem(NUMPAD_WIDTH_STORAGE_KEY), 10);
+                if (!Number.isNaN(saved) && saved >= NUMPAD_MIN_WIDTH && saved <= NUMPAD_MAX_WIDTH) {
+                    numpadWidth = saved;
+                }
+            } catch (e) {}
+            applyNumpadWidth(numpadWidth, false);
         }
 
         function getTouchDistance(touches) {
@@ -1119,16 +1150,60 @@
             return Math.hypot(dx, dy);
         }
 
-        function setupNumpadPinchZoom() {
+        function setupNumpadResizeControls() {
             const pad = document.getElementById('custom-numpad');
+            const handle = document.getElementById('numpad-resize-handle');
             if (!pad) return;
 
+            if (handle) {
+                const onDragStart = (clientX, e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    isDraggingHandle = true;
+                    dragStartX = clientX;
+                    dragStartWidth = numpadWidth;
+                };
+
+                handle.addEventListener('mousedown', (e) => onDragStart(e.clientX, e));
+                handle.addEventListener('touchstart', (e) => {
+                    if (e.touches.length === 1) {
+                        onDragStart(e.touches[0].clientX, e);
+                    }
+                }, { passive: false });
+            }
+
+            const onDragMove = (clientX, e) => {
+                if (!isDraggingHandle) return;
+                if (e && e.cancelable) e.preventDefault();
+                // Tažením doleva (menší clientX) zvětšujeme, doprava zmenšujeme; pravý dolní roh zůstává ukotvený
+                const deltaX = dragStartX - clientX;
+                applyNumpadWidth(dragStartWidth + deltaX, false);
+            };
+
+            const onDragEnd = () => {
+                if (!isDraggingHandle) return;
+                isDraggingHandle = false;
+                applyNumpadWidth(numpadWidth, true);
+            };
+
+            window.addEventListener('mousemove', (e) => onDragMove(e.clientX, e));
+            window.addEventListener('mouseup', onDragEnd);
+            window.addEventListener('touchmove', (e) => {
+                if (isDraggingHandle && e.touches.length === 1) {
+                    onDragMove(e.touches[0].clientX, e);
+                }
+            }, { passive: false });
+            window.addEventListener('touchend', onDragEnd, { passive: true });
+            window.addEventListener('touchcancel', onDragEnd, { passive: true });
+
+            // Zachování podpory gesta dvou prstů (pinch) přímo na klávesnici
             pad.addEventListener('touchstart', (e) => {
                 if (e.touches.length === 2) {
                     e.preventDefault();
                     e.stopPropagation();
+                    isDraggingHandle = false;
                     pinchStartDistance = getTouchDistance(e.touches);
-                    pinchStartScale = numpadScale;
+                    pinchStartWidth = numpadWidth;
                 }
             }, { passive: false });
 
@@ -1137,21 +1212,21 @@
                     e.preventDefault();
                     e.stopPropagation();
                     const currentDist = getTouchDistance(e.touches);
-                    const nextScale = pinchStartScale * (currentDist / pinchStartDistance);
-                    applyNumpadScale(nextScale, false);
+                    const nextWidth = pinchStartWidth * (currentDist / pinchStartDistance);
+                    applyNumpadWidth(nextWidth, false);
                 }
             }, { passive: false });
 
             pad.addEventListener('touchend', (e) => {
                 if (e.touches.length < 2 && pinchStartDistance > 0) {
                     pinchStartDistance = 0;
-                    applyNumpadScale(numpadScale, true);
+                    applyNumpadWidth(numpadWidth, true);
                 }
             }, { passive: true });
 
             pad.addEventListener('touchcancel', () => {
                 pinchStartDistance = 0;
-                applyNumpadScale(numpadScale, true);
+                applyNumpadWidth(numpadWidth, true);
             }, { passive: true });
         }
 
@@ -1170,6 +1245,7 @@
             const btnW = btn.offsetWidth || 34;
             const margin = 8;
             const rightGap = 12;
+            const bottomGap = 12;
             const inDetail = isDetailViewActive();
 
             if (!isNumpadOpen() || !pad) {
@@ -1191,24 +1267,21 @@
                 return;
             }
 
-            // Kotva pravého dolního rohu: při zvětšování roste doleva/nahoru, při zmenšování se stahuje k tomuto rohu a neujíždí doprava
-            const anchorRight = window.innerWidth - rightGap;
-            const anchorBottom = window.innerHeight - rightGap;
-            const padSize = getNumpadRenderedSize();
-            const padW = padSize.width;
-            const padH = padSize.height;
+            // Pravý dolní roh klávesnice je pevně ukotven na (window.innerWidth - rightGap, window.innerHeight - bottomGap)
+            const actualPadW = pad.offsetWidth || numpadWidth;
+            const actualPadH = pad.offsetHeight || 152;
             const bubbleGap = 8;
 
-            const padLeft = anchorRight - padW;
-            const padTop = anchorBottom - padH;
+            const padLeft = Math.max(margin, window.innerWidth - rightGap - actualPadW);
+            const padTop = Math.max(margin + btnH + bubbleGap, window.innerHeight - bottomGap - actualPadH);
 
             pad.style.left = `${Math.round(padLeft)}px`;
             pad.style.top = `${Math.round(padTop)}px`;
             pad.style.right = 'auto';
             pad.style.bottom = 'auto';
 
-            // Bublina opustí okraj a vycentruje se uprostřed nad klávesnici
-            const padCenterX = padLeft + padW / 2;
+            // Střed bubliny je vždy zarovnaný na vodorovný střed aktuální šířky klávesnice
+            const padCenterX = padLeft + actualPadW / 2;
             let btnLeft = padCenterX - btnW / 2;
             btnLeft = Math.max(margin, Math.min(window.innerWidth - btnW - margin, btnLeft));
 
@@ -1263,13 +1336,14 @@
 
             numpadValue = '';
             pad.style.display = 'flex';
-            applyNumpadScale(numpadScale, false);
+            applyNumpadWidth(numpadWidth, false);
             updateBubbleDisplay(false);
         }
 
         function hideNumpad() {
             const pad = document.getElementById('custom-numpad');
             if (pad) pad.style.display = 'none';
+            isDraggingHandle = false;
             pinchStartDistance = 0;
             numpadValue = '';
             updateBubbleDisplay(false);
@@ -1697,13 +1771,13 @@
             checkAgeGate();
             initTheme();
             initLyricsOnlyMode();
-            initNumpadScale();
-            setupNumpadPinchZoom();
+            initNumpadWidth();
+            setupNumpadResizeControls();
             positionNumpadAndBubble();
 
             window.addEventListener('scroll', syncJumpBtnToSongListEnd, { passive: true });
             window.addEventListener('resize', () => {
-                applyNumpadScale(numpadScale, false);
+                applyNumpadWidth(numpadWidth, false);
                 syncJumpBtnToSongListEnd();
             }, { passive: true });
 

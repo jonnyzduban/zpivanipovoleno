@@ -301,46 +301,67 @@
             font-weight: 600;
         }
 
-        /* Bublina pro zadání čísla písně (výraznější tlumená barva) */
+        /* Bublina se zobrazením čísla přímo uvnitř */
         .jump-number-btn {
             position: fixed;
-            right: 30px;
+            right: 24px;
             top: 0;
             left: auto;
             bottom: auto;
-            width: 34px;
+            min-width: 34px;
             height: 34px;
+            padding: 0 7px;
             border-radius: 999px;
             background-color: var(--card-bg);
             color: color-mix(in srgb, var(--song-number-color) 66%, var(--muted-text));
             border: 1px solid color-mix(in srgb, var(--song-number-color) 46%, var(--border-color));
-            opacity: 0.74;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            opacity: 0.78;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
             font-family: 'IBM Plex Mono', monospace;
             font-size: 15px;
             font-weight: 700;
             line-height: 1;
+            font-variant-numeric: tabular-nums;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
-            z-index: 2500;
+            z-index: 3300;
             -webkit-user-select: none;
             user-select: none;
             touch-action: manipulation;
             will-change: transform;
             outline: none;
-            transition: background-color 0.15s ease;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
         }
 
         .jump-number-btn:hover,
         .jump-number-btn:focus,
         .jump-number-btn:active {
             background-color: var(--card-bg);
-            color: color-mix(in srgb, var(--song-number-color) 66%, var(--muted-text));
-            border-color: color-mix(in srgb, var(--song-number-color) 46%, var(--border-color));
-            opacity: 0.74;
             outline: none;
+        }
+
+        .jump-number-btn.numpad-open {
+            opacity: 0.96;
+            border-color: color-mix(in srgb, var(--song-number-color) 72%, var(--border-color));
+            color: color-mix(in srgb, var(--song-number-color) 82%, var(--text-color));
+        }
+
+        .jump-number-btn.has-digits {
+            font-size: 12.5px;
+            letter-spacing: -0.02em;
+        }
+
+        .jump-number-btn.long-digits {
+            font-size: 11px;
+            letter-spacing: -0.05em;
+        }
+
+        .jump-number-btn.error {
+            border-color: #ff4d42;
+            color: #ff4d42;
+            opacity: 0.92;
         }
 
         body.in-detail-view .jump-number-btn,
@@ -348,78 +369,50 @@
             display: none !important;
         }
 
-        /* Vlastní číselná klávesnice bez systémového zadávání */
+        /* Kompaktní vlastní číselná klávesnice s možností roztahování dvěma prsty (limit 0.85x - 1.5x) */
         .custom-numpad {
             position: fixed;
             right: 12px;
-            bottom: 52px;
+            bottom: 56px;
             z-index: 3200;
-            width: 196px;
+            width: 168px;
             background-color: var(--card-bg);
             border: 1px solid color-mix(in srgb, var(--song-number-color) 46%, var(--border-color));
-            border-radius: 12px;
-            padding: 7px;
+            border-radius: 10px;
+            padding: 5px;
             box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
             display: none;
             flex-direction: column;
-            gap: 6px;
             -webkit-user-select: none;
             user-select: none;
-            touch-action: manipulation;
+            touch-action: none;
+            transform-origin: bottom right;
             animation: numpadIn 0.13s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         @keyframes numpadIn {
             from {
                 opacity: 0;
-                transform: translateY(6px) scale(0.96);
+                transform: scale(calc(var(--numpad-scale, 1) * 0.94));
             }
             to {
                 opacity: 1;
-                transform: translateY(0) scale(1);
+                transform: scale(var(--numpad-scale, 1));
             }
-        }
-
-        .numpad-display {
-            background-color: var(--bg-color);
-            border: 1px solid var(--border-color);
-            border-radius: 7px;
-            padding: 5px 8px;
-            min-height: 28px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-family: 'IBM Plex Mono', monospace;
-            font-size: 15px;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-            color: color-mix(in srgb, var(--song-number-color) 72%, var(--text-color));
-            letter-spacing: 0.04em;
-        }
-
-        .numpad-display.empty {
-            color: var(--muted-text);
-            font-weight: 500;
-            font-size: 12px;
-        }
-
-        .numpad-display.error {
-            border-color: #ff4d42;
-            color: #ff4d42;
         }
 
         .numpad-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 5px;
+            gap: 4px;
         }
 
         .numpad-key {
             font-family: 'IBM Plex Mono', monospace;
-            font-size: 15px;
+            font-size: 13.5px;
             font-weight: 700;
-            height: 36px;
-            border-radius: 8px;
+            height: 30px;
+            border-radius: 7px;
             border: 1px solid var(--border-color);
             background-color: var(--bg-color);
             color: var(--text-color);
@@ -438,13 +431,13 @@
         }
 
         .numpad-key.numpad-back {
-            font-size: 14px;
+            font-size: 13px;
             color: var(--muted-text);
         }
 
         .numpad-key.numpad-enter {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 700;
             background-color: color-mix(in srgb, var(--song-number-color) 72%, var(--card-bg));
             color: #121212;
@@ -810,9 +803,8 @@
         <div id="chord-popover-note" class="chord-popover-note"></div>
     </div>
 
-    <!-- VLASTNÍ ČÍSELNÁ KLÁVESNICE (BEZ SYSTÉMOVÉHO ZADÁVÁNÍ) -->
+    <!-- KOMPAKTNÍ VLASTNÍ ČÍSELNÁ KLÁVESNICE (ROZTAŽITELNÁ DVĚMA PRSTY S LIMITEM) -->
     <div id="custom-numpad" class="custom-numpad" onclick="event.stopPropagation()">
-        <div id="numpad-display" class="numpad-display empty">číslo písně</div>
         <div class="numpad-grid">
             <button type="button" class="numpad-key" onclick="numpadPressDigit('1')">1</button>
             <button type="button" class="numpad-key" onclick="numpadPressDigit('2')">2</button>
@@ -829,12 +821,12 @@
         </div>
     </div>
 
-    <!-- PEVNÉ PLOVOUCÍ KOLEČKO PRO ZADÁNÍ ČÍSLA PÍSNĚ -->
+    <!-- BUBLINA S ČÍSLEM PŘÍMO UVNITŘ (NEZAKRÝVÁ JI KLÁVESNICE) -->
     <button type="button"
             id="jump-number-btn"
             class="jump-number-btn"
-            onclick="toggleNumpad(event)"
-            title="Přejít na píseň podle čísla">#</button>
+            onclick="handleBubbleClick(event)"
+            title="Zadat číslo písně / otevřít">#</button>
 
     <div class="main-container">
         <header id="main-header">
@@ -927,12 +919,17 @@
         let activeChordElement = null;
         let activeSongRequestId = 0;
 
-        // Stav pro vlastní číselnou klávesnici
+        // Stav pro zadávání přímo v bublině a roztahování klávesnice dvěma prsty
         let numpadValue = '';
+        let numpadScale = 1.0;
+        const NUMPAD_MIN_SCALE = 0.85;
+        const NUMPAD_MAX_SCALE = 1.5;
+        const NUMPAD_SCALE_STORAGE_KEY = 'custom_numpad_scale_v1';
+        let pinchStartDistance = 0;
+        let pinchStartScale = 1.0;
 
-        // Stav pro plynulé kotvení kolečka bez ulítávání při rychlém skrolování
+        // Stav pro plynulé kotvení bubliny bez ulítávání při rychlém skrolování
         let jumpBtnRafId = null;
-        let lastJumpBtnY = null;
 
         const SECRET_HOLD_DURATION_MS = 2000;
         const SECRET_WAVE_DELAY_MS = 350;
@@ -1088,39 +1085,162 @@
             }
         }
 
-        function computeJumpBtnTargetY() {
-            const btn = document.getElementById('jump-number-btn');
-            const listEl = document.getElementById('song-list');
-            if (!btn || !listEl) return 0;
-
-            const btnH = btn.offsetHeight || 34;
-            const fixedBottomOffset = 8;
-            const fixedTop = window.innerHeight - fixedBottomOffset - btnH;
-
-            if (isInSecretMode) {
-                return Math.round(fixedTop);
-            }
-
-            const listRect = listEl.getBoundingClientRect();
-            const stopBottomTop = listRect.bottom - btnH - 4;
-
-            if (listRect.height > 0 && stopBottomTop < fixedTop) {
-                return Math.round(stopBottomTop);
-            }
-            return Math.round(fixedTop);
+        function initNumpadScale() {
+            try {
+                const saved = parseFloat(localStorage.getItem(NUMPAD_SCALE_STORAGE_KEY));
+                if (!Number.isNaN(saved) && saved >= NUMPAD_MIN_SCALE && saved <= NUMPAD_MAX_SCALE) {
+                    numpadScale = saved;
+                }
+            } catch (e) {}
+            applyNumpadScale(numpadScale, false);
         }
 
-        function applyJumpBtnY(targetY) {
+        function getNumpadRenderedSize() {
+            const pad = document.getElementById('custom-numpad');
+            if (!pad) return { width: 168, height: 138 };
+            const baseW = pad.offsetWidth || 168;
+            const baseH = pad.offsetHeight || 138;
+            return {
+                width: Math.round(baseW * numpadScale),
+                height: Math.round(baseH * numpadScale)
+            };
+        }
+
+        function clampNumpadScaleForViewport(desiredScale) {
+            const pad = document.getElementById('custom-numpad');
+            const baseW = pad ? (pad.offsetWidth || 168) : 168;
+            const maxFitScale = Math.max(NUMPAD_MIN_SCALE, (window.innerWidth - 16) / baseW);
+            const upperLimit = Math.min(NUMPAD_MAX_SCALE, maxFitScale);
+            return Math.min(upperLimit, Math.max(NUMPAD_MIN_SCALE, desiredScale));
+        }
+
+        function applyNumpadScale(scale, shouldSave = true) {
+            const pad = document.getElementById('custom-numpad');
+            numpadScale = clampNumpadScaleForViewport(scale);
+            if (pad) {
+                pad.style.setProperty('--numpad-scale', numpadScale.toFixed(3));
+                pad.style.transform = `scale(${numpadScale.toFixed(3)})`;
+            }
+            if (shouldSave) {
+                try {
+                    localStorage.setItem(NUMPAD_SCALE_STORAGE_KEY, numpadScale.toFixed(3));
+                } catch (e) {}
+            }
+            if (isNumpadOpen()) {
+                positionNumpadAndBubble();
+            }
+        }
+
+        function getTouchDistance(touches) {
+            const dx = touches[0].clientX - touches[1].clientX;
+            const dy = touches[0].clientY - touches[1].clientY;
+            return Math.hypot(dx, dy);
+        }
+
+        function setupNumpadPinchZoom() {
+            const pad = document.getElementById('custom-numpad');
+            if (!pad) return;
+
+            pad.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    pinchStartDistance = getTouchDistance(e.touches);
+                    pinchStartScale = numpadScale;
+                }
+            }, { passive: false });
+
+            pad.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2 && pinchStartDistance > 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const currentDist = getTouchDistance(e.touches);
+                    const nextScale = pinchStartScale * (currentDist / pinchStartDistance);
+                    applyNumpadScale(nextScale, false);
+                }
+            }, { passive: false });
+
+            pad.addEventListener('touchend', (e) => {
+                if (e.touches.length < 2 && pinchStartDistance > 0) {
+                    pinchStartDistance = 0;
+                    applyNumpadScale(numpadScale, true);
+                }
+            }, { passive: true });
+
+            pad.addEventListener('touchcancel', () => {
+                pinchStartDistance = 0;
+                applyNumpadScale(numpadScale, true);
+            }, { passive: true });
+        }
+
+        function isNumpadOpen() {
+            const pad = document.getElementById('custom-numpad');
+            return Boolean(pad && pad.style.display === 'flex');
+        }
+
+        function positionNumpadAndBubble() {
             const btn = document.getElementById('jump-number-btn');
+            const pad = document.getElementById('custom-numpad');
+            const listEl = document.getElementById('song-list');
             if (!btn) return;
 
-            btn.style.transform = `translate3d(0, ${targetY}px, 0)`;
-            if (lastJumpBtnY !== targetY) {
-                lastJumpBtnY = targetY;
-                if (isNumpadOpen()) {
-                    positionNumpad();
+            const btnH = btn.offsetHeight || 34;
+            const btnW = btn.offsetWidth || 34;
+            const margin = 8;
+            const rightGap = 12;
+
+            if (!isNumpadOpen() || !pad) {
+                const fixedBottomOffset = 8;
+                const fixedTop = window.innerHeight - fixedBottomOffset - btnH;
+                let targetY = fixedTop;
+
+                if (!isInSecretMode && listEl) {
+                    const listRect = listEl.getBoundingClientRect();
+                    const stopBottomTop = listRect.bottom - btnH - 4;
+                    if (listRect.height > 0 && stopBottomTop < fixedTop) {
+                        targetY = stopBottomTop;
+                    }
+                }
+
+                btn.style.right = '24px';
+                btn.style.left = 'auto';
+                btn.style.transform = `translate3d(0, ${Math.round(targetY)}px, 0)`;
+                return;
+            }
+
+            const padSize = getNumpadRenderedSize();
+            const padW = padSize.width;
+            const padH = padSize.height;
+            const bubbleGap = 8;
+
+            let padLeft = window.innerWidth - rightGap - padW;
+            padLeft = Math.max(margin, padLeft);
+
+            let padTop = window.innerHeight - rightGap - padH;
+            padTop = Math.max(margin + btnH + bubbleGap, padTop);
+
+            pad.style.left = `${Math.round(padLeft)}px`;
+            pad.style.top = `${Math.round(padTop)}px`;
+            pad.style.right = 'auto';
+            pad.style.bottom = 'auto';
+
+            // Bublina se posune přímo nad klávesnici tak, aby ji klávesnice nikdy nezakryla
+            let btnTop = padTop - btnH - bubbleGap;
+            if (!isInSecretMode && listEl) {
+                const listRect = listEl.getBoundingClientRect();
+                const listTopLimit = listRect.top + 2;
+                if (listRect.height > 0 && btnTop < listTopLimit) {
+                    btnTop = listTopLimit;
                 }
             }
+            btnTop = Math.max(margin, btnTop);
+
+            let btnLeft = padLeft + padW - btnW;
+            btnLeft = Math.max(margin, Math.min(window.innerWidth - btnW - margin, btnLeft));
+
+            btn.style.left = `${Math.round(btnLeft)}px`;
+            btn.style.right = 'auto';
+            btn.style.transform = `translate3d(0, ${Math.round(btnTop)}px, 0)`;
         }
 
         function syncJumpBtnToSongListEnd() {
@@ -1130,94 +1250,76 @@
             jumpBtnRafId = requestAnimationFrame(() => {
                 jumpBtnRafId = null;
                 if (isDetailViewActive()) return;
-                applyJumpBtnY(computeJumpBtnTargetY());
+                positionNumpadAndBubble();
             });
         }
 
-        function positionNumpad() {
+        function updateBubbleDisplay(isError = false) {
             const btn = document.getElementById('jump-number-btn');
-            const pad = document.getElementById('custom-numpad');
-            if (!btn || !pad) return;
+            if (!btn) return;
 
-            const btnRect = btn.getBoundingClientRect();
-            const padRect = pad.getBoundingClientRect();
-            const margin = 8;
-            const gap = 8;
+            btn.classList.toggle('numpad-open', isNumpadOpen());
+            btn.classList.toggle('error', Boolean(isError));
 
-            const padW = padRect.width || 196;
-            const padH = padRect.height || 196;
-
-            let left = btnRect.right - padW;
-            left = Math.max(margin, Math.min(window.innerWidth - padW - margin, left));
-
-            let top = btnRect.top - padH - gap;
-            if (top < margin) {
-                top = btnRect.bottom + gap;
-            }
-            top = Math.max(margin, Math.min(window.innerHeight - padH - margin, top));
-
-            pad.style.left = `${Math.round(left)}px`;
-            pad.style.top = `${Math.round(top)}px`;
-            pad.style.right = 'auto';
-            pad.style.bottom = 'auto';
-        }
-
-        function isNumpadOpen() {
-            const pad = document.getElementById('custom-numpad');
-            return Boolean(pad && pad.style.display === 'flex');
-        }
-
-        function updateNumpadDisplay(isError = false) {
-            const display = document.getElementById('numpad-display');
-            if (!display) return;
-
-            display.classList.toggle('error', Boolean(isError));
             if (numpadValue.length > 0) {
-                display.textContent = numpadValue;
-                display.classList.remove('empty');
+                btn.textContent = numpadValue;
+                btn.classList.add('has-digits');
+                btn.classList.toggle('long-digits', numpadValue.length >= 3);
             } else {
-                display.textContent = 'číslo písně';
-                display.classList.add('empty');
+                btn.textContent = '#';
+                btn.classList.remove('has-digits', 'long-digits');
             }
+
+            requestAnimationFrame(() => {
+                if (!isDetailViewActive()) positionNumpadAndBubble();
+            });
         }
 
-        function toggleNumpad(event) {
-            if (event) event.stopPropagation();
-            if (isDetailViewActive()) return;
-
+        function openNumpad() {
             const pad = document.getElementById('custom-numpad');
-            if (!pad) return;
+            if (!pad || isDetailViewActive()) return;
 
-            if (isNumpadOpen()) {
-                hideNumpad();
-                return;
-            }
-
-            applyJumpBtnY(computeJumpBtnTargetY());
             numpadValue = '';
-            updateNumpadDisplay(false);
             pad.style.display = 'flex';
-            positionNumpad();
+            applyNumpadScale(numpadScale, false);
+            updateBubbleDisplay(false);
         }
 
         function hideNumpad() {
             const pad = document.getElementById('custom-numpad');
             if (pad) pad.style.display = 'none';
+            pinchStartDistance = 0;
             numpadValue = '';
-            updateNumpadDisplay(false);
+            updateBubbleDisplay(false);
+        }
+
+        function handleBubbleClick(event) {
+            if (event) event.stopPropagation();
+            if (isDetailViewActive()) return;
+
+            if (isNumpadOpen()) {
+                if (numpadValue.length > 0) {
+                    numpadSubmit();
+                } else {
+                    hideNumpad();
+                }
+                return;
+            }
+
+            openNumpad();
         }
 
         function numpadPressDigit(digit) {
             if (numpadValue.length >= 4) return;
             if (numpadValue === '' && digit === '0') return;
             numpadValue += String(digit);
-            updateNumpadDisplay(false);
+            updateBubbleDisplay(false);
         }
 
         function numpadBackspace() {
             if (numpadValue.length === 0) return;
             numpadValue = numpadValue.slice(0, -1);
-            updateNumpadDisplay(false);
+            updateBubbleDisplay(false);
         }
 
         function numpadSubmit() {
@@ -1228,7 +1330,7 @@
             const num = parseInt(numpadValue, 10);
 
             if (!numpadValue || !Number.isInteger(num) || num < 1 || num > maxAllowed) {
-                updateNumpadDisplay(true);
+                updateBubbleDisplay(true);
                 return;
             }
 
@@ -1610,10 +1712,15 @@
             checkAgeGate();
             initTheme();
             initLyricsOnlyMode();
-            applyJumpBtnY(computeJumpBtnTargetY());
+            initNumpadScale();
+            setupNumpadPinchZoom();
+            positionNumpadAndBubble();
 
             window.addEventListener('scroll', syncJumpBtnToSongListEnd, { passive: true });
-            window.addEventListener('resize', syncJumpBtnToSongListEnd, { passive: true });
+            window.addEventListener('resize', () => {
+                applyNumpadScale(numpadScale, false);
+                syncJumpBtnToSongListEnd();
+            }, { passive: true });
 
             const cachedSongs = localStorage.getItem('cached_songs');
             if (cachedSongs) {
@@ -2089,7 +2196,7 @@
             if (!fromPopState) {
                 window.scrollTo(0, 0);
             }
-            applyJumpBtnY(computeJumpBtnTargetY());
+            positionNumpadAndBubble();
         }
 
         function highlightChords(text) {

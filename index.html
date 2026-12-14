@@ -301,7 +301,7 @@
             font-weight: 600;
         }
 
-        /* Bublina se zobrazením čísla nebo smajlíka přímo uvnitř */
+        /* Bublina se zobrazením čísla přímo uvnitř */
         .jump-number-btn {
             position: fixed;
             right: 24px;
@@ -349,15 +349,9 @@
         }
 
         .jump-number-btn.error {
-            border-color: #ff4d42;
-            color: #ff4d42;
-            opacity: 0.92;
-        }
-
-        .jump-number-btn.emoji-mode {
-            opacity: 0.98;
             border-color: var(--accent-color);
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: var(--text-color);
+            opacity: 0.96;
         }
 
         /* Vlastní číselná klávesnice ukotvená v pravém dolním rohu, s úchytem ↗↙ v levém horním rohu */
@@ -831,7 +825,7 @@
         </div>
     </div>
 
-    <!-- BUBLINA S ČÍSLEM NEBO SMAJLÍKEM PŘÍMO UVNITŘ -->
+    <!-- BUBLINA S ČÍSLEM PŘÍMO UVNITŘ -->
     <button type="button"
             id="jump-number-btn"
             class="jump-number-btn"
@@ -929,21 +923,19 @@
         let activeChordElement = null;
         let activeSongRequestId = 0;
 
-        // Stav pro zadávání přímo v bublině a změnu velikosti klávesnice i bubliny
+        // Stav pro zadávání přímo v bublině, změnu velikosti a easter egg se smajlíkem
         let numpadValue = '';
+        let wrongNumberEmoji = '';
+        let wrongNumberTimeout = null;
+        const WRONG_NUMBER_EMOJIS = ['😜', '🙃', '🙈', '🤡'];
+        const WRONG_NUMBER_DURATION_MS = 2500;
+
         const NUMPAD_BASE_WIDTH = 168;
         const NUMPAD_MIN_WIDTH = 142;
         const NUMPAD_MAX_WIDTH = 260;
         const BUBBLE_BASE_SIZE = 34;
         let numpadWidth = NUMPAD_BASE_WIDTH;
         const NUMPAD_WIDTH_STORAGE_KEY = 'custom_numpad_width_v1';
-
-        // Stav pro smajlík v bublině při neobsazeném číslu písně
-        const MISSING_SONG_EMOJIS = ['🤦', '🤷', '🙃', '🙈', '🤡', '🍻', '🎶', '😅'];
-        let activeBubbleEmoji = '';
-        let lastBubbleEmojiIndex = -1;
-        let bubbleEmojiTimeout = null;
-        const BUBBLE_EMOJI_DURATION_MS = 2500;
 
         let isDraggingHandle = false;
         let dragStartX = 0;
@@ -1097,35 +1089,6 @@
 
         let noClickCount = 0;
 
-        function clearBubbleEmoji() {
-            if (bubbleEmojiTimeout) {
-                clearTimeout(bubbleEmojiTimeout);
-                bubbleEmojiTimeout = null;
-            }
-            activeBubbleEmoji = '';
-            updateBubbleDisplay(false);
-        }
-
-        function showMissingSongEmojiInBubble() {
-            if (bubbleEmojiTimeout) {
-                clearTimeout(bubbleEmojiTimeout);
-                bubbleEmojiTimeout = null;
-            }
-
-            let nextIdx = Math.floor(Math.random() * MISSING_SONG_EMOJIS.length);
-            if (MISSING_SONG_EMOJIS.length > 1 && nextIdx === lastBubbleEmojiIndex) {
-                nextIdx = (nextIdx + 1) % MISSING_SONG_EMOJIS.length;
-            }
-            lastBubbleEmojiIndex = nextIdx;
-            activeBubbleEmoji = MISSING_SONG_EMOJIS[nextIdx];
-
-            updateBubbleDisplay(false);
-
-            bubbleEmojiTimeout = setTimeout(() => {
-                clearBubbleEmoji();
-            }, BUBBLE_EMOJI_DURATION_MS);
-        }
-
         function isDetailViewActive() {
             const detailEl = document.getElementById('view-detail');
             return Boolean(detailEl && detailEl.style.display === 'flex');
@@ -1133,6 +1096,34 @@
 
         function setDetailViewClass(active) {
             document.body.classList.toggle('in-detail-view', Boolean(active));
+        }
+
+        function clearWrongNumberEasterEgg() {
+            if (wrongNumberTimeout) {
+                clearTimeout(wrongNumberTimeout);
+                wrongNumberTimeout = null;
+            }
+            wrongNumberEmoji = '';
+        }
+
+        function triggerWrongNumberEasterEgg() {
+            clearWrongNumberEasterEgg();
+            const emoji = WRONG_NUMBER_EMOJIS[Math.floor(Math.random() * WRONG_NUMBER_EMOJIS.length)];
+            wrongNumberEmoji = emoji;
+            numpadValue = '';
+
+            const pad = document.getElementById('custom-numpad');
+            if (pad) pad.style.display = 'none';
+            isDraggingHandle = false;
+            pinchStartDistance = 0;
+
+            updateBubbleDisplay(true);
+
+            wrongNumberTimeout = setTimeout(() => {
+                wrongNumberTimeout = null;
+                wrongNumberEmoji = '';
+                updateBubbleDisplay(false);
+            }, WRONG_NUMBER_DURATION_MS);
         }
 
         function clampNumpadWidth(desiredWidth) {
@@ -1153,8 +1144,8 @@
             btn.style.padding = `0 ${Math.max(6, Math.round(7 * clampedRatio))}px`;
 
             let baseFont = 15;
-            if (activeBubbleEmoji) {
-                baseFont = 17;
+            if (wrongNumberEmoji) {
+                baseFont = 16;
             } else if (numpadValue.length >= 3) {
                 baseFont = 11;
             } else if (numpadValue.length > 0) {
@@ -1371,11 +1362,10 @@
             if (!btn) return;
 
             btn.classList.toggle('numpad-open', isNumpadOpen());
-            btn.classList.toggle('error', Boolean(isError));
-            btn.classList.toggle('emoji-mode', Boolean(activeBubbleEmoji));
+            btn.classList.toggle('error', Boolean(isError || wrongNumberEmoji));
 
-            if (activeBubbleEmoji) {
-                btn.textContent = activeBubbleEmoji;
+            if (wrongNumberEmoji) {
+                btn.textContent = wrongNumberEmoji;
             } else if (numpadValue.length > 0) {
                 btn.textContent = numpadValue;
             } else {
@@ -1393,35 +1383,33 @@
             const pad = document.getElementById('custom-numpad');
             if (!pad) return;
 
-            clearBubbleEmoji();
+            clearWrongNumberEasterEgg();
             numpadValue = '';
             pad.style.display = 'flex';
             applyNumpadWidth(numpadWidth, false);
             updateBubbleDisplay(false);
         }
 
-        function hideNumpad() {
+        function hideNumpad(preserveEasterEgg = false) {
             const pad = document.getElementById('custom-numpad');
             if (pad) pad.style.display = 'none';
             isDraggingHandle = false;
             pinchStartDistance = 0;
             numpadValue = '';
-            updateBubbleDisplay(false);
+            if (!preserveEasterEgg) {
+                clearWrongNumberEasterEgg();
+            }
+            updateBubbleDisplay(Boolean(preserveEasterEgg && wrongNumberEmoji));
         }
 
         function handleBubbleClick(event) {
             if (event) event.stopPropagation();
 
-            if (activeBubbleEmoji) {
-                clearBubbleEmoji();
-                return;
-            }
-
             if (isNumpadOpen()) {
                 if (numpadValue.length > 0) {
                     numpadSubmit();
                 } else {
-                    hideNumpad();
+                    hideNumpad(false);
                 }
                 return;
             }
@@ -1430,14 +1418,15 @@
         }
 
         function numpadPressDigit(digit) {
+            clearWrongNumberEasterEgg();
             if (numpadValue.length >= 4) return;
             if (numpadValue === '' && digit === '0') return;
-            clearBubbleEmoji();
             numpadValue += String(digit);
             updateBubbleDisplay(false);
         }
 
         function numpadBackspace() {
+            clearWrongNumberEasterEgg();
             if (numpadValue.length === 0) return;
             numpadValue = numpadValue.slice(0, -1);
             updateBubbleDisplay(false);
@@ -1445,28 +1434,23 @@
 
         function numpadSubmit() {
             const dataSource = isInSecretMode ? secretSongs : allSongs;
-            if (!dataSource || dataSource.length === 0) return;
-
+            const maxAllowed = dataSource && dataSource.length > 0 ? Math.min(1000, dataSource.length) : 0;
             const num = parseInt(numpadValue, 10);
 
-            if (!numpadValue || !Number.isInteger(num) || num < 1 || num > dataSource.length) {
-                const hadNumber = Boolean(numpadValue);
-                hideNumpad();
-                if (hadNumber) {
-                    showMissingSongEmojiInBubble();
-                } else {
-                    updateBubbleDisplay(true);
-                }
+            if (!numpadValue || !Number.isInteger(num) || num < 1 || num > maxAllowed) {
+                triggerWrongNumberEasterEgg();
                 return;
             }
 
-            clearBubbleEmoji();
             const index = num - 1;
             const song = dataSource[index];
-            if (!song) return;
+            if (!song) {
+                triggerWrongNumberEasterEgg();
+                return;
+            }
 
             const wasInDetail = isDetailViewActive();
-            hideNumpad();
+            hideNumpad(false);
             currentSongIndex = index;
 
             if (!wasInDetail) {
@@ -1908,7 +1892,7 @@
                 if (isNumpadOpen() && !e.target.closest('#custom-numpad') && !e.target.closest('#jump-number-btn')) {
                     e.preventDefault();
                     e.stopPropagation();
-                    hideNumpad();
+                    hideNumpad(false);
                     return;
                 }
                 if (!e.target.closest('.chord') && !e.target.closest('#chord-popover')) {
@@ -2190,8 +2174,7 @@
         async function showDetailUI(song, songNumber) {
             cancelSecretTimer();
             hideChordDiagram();
-            hideNumpad();
-            clearBubbleEmoji();
+            hideNumpad(false);
             setDetailViewClass(true);
             document.body.classList.remove('stage-mode');
 
@@ -2305,7 +2288,6 @@
 
         function goHome() {
             hideChordDiagram();
-            clearBubbleEmoji();
             document.body.classList.remove('stage-mode');
             history.replaceState({ view: 'list' }, '', window.location.pathname);
             showListUI(false);
@@ -2318,8 +2300,7 @@
 
         async function showListUI(fromPopState = false, restoreSecret = false) {
             hideChordDiagram();
-            hideNumpad();
-            clearBubbleEmoji();
+            hideNumpad(false);
             setDetailViewClass(false);
             await releaseWakeLock();
             document.body.classList.remove('stage-mode');
@@ -2617,8 +2598,7 @@
             const state = event.state;
             cancelSecretTimer();
             hideChordDiagram();
-            hideNumpad();
-            clearBubbleEmoji();
+            hideNumpad(false);
             document.body.classList.remove('stage-mode');
 
             if (!state || state.view === 'list' || window.location.hash === '') {

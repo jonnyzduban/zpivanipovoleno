@@ -1498,7 +1498,7 @@
                 hideChordDiagram();
             }
             if (shouldRefit && isDetailViewActive()) {
-                autoFitFont();
+                scheduleAutoFitFont();
             }
         }
 
@@ -1848,6 +1848,9 @@
             window.addEventListener('resize', () => {
                 applyNumpadWidth(numpadWidth, false);
                 syncJumpBtnToSongListEnd();
+                if (isDetailViewActive()) {
+                    scheduleAutoFitFont();
+                }
             }, { passive: true });
 
             const cachedSongs = localStorage.getItem('cached_songs');
@@ -1990,8 +1993,8 @@
                     ? newText
                     : getHighlightedSongHtml(song.url, newText);
                 contentElem.scrollLeft = 0;
-                autoFitFont();
                 window.scrollTo(0, 0);
+                scheduleAutoFitFont();
 
                 contentElem.style.transition = 'none';
                 contentElem.style.transform = `translateX(${direction === 1 ? '70px' : '-70px'})`;
@@ -2016,7 +2019,7 @@
                 hideChordDiagram();
                 document.body.classList.toggle('stage-mode');
                 setTimeout(() => {
-                    autoFitFont();
+                    scheduleAutoFitFont();
                     positionNumpadAndBubble();
                 }, 50);
             }
@@ -2201,6 +2204,14 @@
             await openSongContent(song.url);
         }
 
+        function scheduleAutoFitFont() {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    autoFitFont();
+                });
+            });
+        }
+
         async function openSongContent(url) {
             const contentElem = document.getElementById('detail-content');
             const reqId = ++activeSongRequestId;
@@ -2210,15 +2221,15 @@
             if (cachedText !== null) {
                 contentElem.innerHTML = getHighlightedSongHtml(url, cachedText);
                 contentElem.scrollLeft = 0;
-                autoFitFont();
                 window.scrollTo(0, 0);
+                scheduleAutoFitFont();
                 prefetchAdjacentSongs(currentSongIndex, dataSource);
 
                 loadSongTextNetwork(url, { timeoutMs: 6000, lowPriority: true })
                     .then(freshText => {
                         if (reqId === activeSongRequestId && freshText !== cachedText) {
                             contentElem.innerHTML = getHighlightedSongHtml(url, freshText);
-                            autoFitFont();
+                            scheduleAutoFitFont();
                         }
                     })
                     .catch(() => {});
@@ -2232,7 +2243,8 @@
 
                 contentElem.innerHTML = getHighlightedSongHtml(url, text);
                 contentElem.scrollLeft = 0;
-                autoFitFont();
+                window.scrollTo(0, 0);
+                scheduleAutoFitFont();
                 prefetchAdjacentSongs(currentSongIndex, dataSource);
             } catch (err) {
                 if (reqId !== activeSongRequestId) return;
@@ -2242,8 +2254,6 @@
                     contentElem.innerText = "⚠️ Chyba při načítání písně.";
                 }
             }
-
-            window.scrollTo(0, 0);
         }
 
         async function requestWakeLock() {
@@ -2265,18 +2275,22 @@
 
         function autoFitFont() {
             const contentElem = document.getElementById('detail-content');
+            if (!contentElem) return;
             const containerWidth = contentElem.clientWidth;
             if (!containerWidth) return;
 
-            contentElem.style.fontSize = '16px';
+            const maxFont = 16;
+            const minFont = 7;
+
+            contentElem.style.fontSize = maxFont + 'px';
             if (contentElem.scrollWidth <= containerWidth) {
-                currentFontSize = 16;
+                currentFontSize = maxFont;
                 return;
             }
 
-            let low = 7;
-            let high = 16;
-            let best = 7;
+            let low = minFont;
+            let high = maxFont;
+            let best = minFont;
 
             while (high - low >= 0.5) {
                 const mid = Math.round(((low + high) / 2) * 2) / 2;
@@ -2637,6 +2651,7 @@
                 document.getElementById('view-list').style.display = 'none';
                 document.getElementById('view-detail').style.display = 'flex';
                 positionNumpadAndBubble();
+                scheduleAutoFitFont();
             }
         });
 

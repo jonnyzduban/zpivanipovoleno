@@ -349,9 +349,74 @@
         }
 
         .jump-number-btn.error {
-            border-color: var(--accent-color);
+            border-color: #ff4d42;
+            color: #ff4d42;
+            opacity: 0.92;
+        }
+
+        /* Okno se smajlíkem nad klávesnicí – zůstává otevřené dokud ho uživatel sám nezavře */
+        .wrong-emoji-window {
+            position: fixed;
+            left: 0;
+            top: 0;
+            right: auto;
+            bottom: auto;
+            z-index: 3350;
+            background-color: var(--card-bg);
+            border: 1.5px solid var(--accent-color);
+            border-radius: 12px;
+            padding: 6px 10px 8px 10px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            -webkit-user-select: none;
+            user-select: none;
+            will-change: left, top;
+            animation: emojiWinIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes emojiWinIn {
+            from {
+                opacity: 0;
+                transform: scale(0.9) translateY(4px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .wrong-emoji-window-top {
+            width: 100%;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            min-height: 14px;
+        }
+
+        .wrong-emoji-close {
+            background: transparent;
+            border: none;
+            color: var(--muted-text);
+            font-size: 12px;
+            line-height: 1;
+            padding: 1px 3px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .wrong-emoji-close:hover,
+        .wrong-emoji-close:active {
             color: var(--text-color);
-            opacity: 0.96;
+            background-color: var(--card-hover);
+        }
+
+        .wrong-emoji-face {
+            font-size: 32px;
+            line-height: 1.1;
+            padding: 0 4px;
         }
 
         /* Vlastní číselná klávesnice ukotvená v pravém dolním rohu, s úchytem ↗↙ v levém horním rohu */
@@ -806,6 +871,14 @@
         <div id="chord-popover-note" class="chord-popover-note"></div>
     </div>
 
+    <!-- OKNO SE SMAJLÍKEM NAD KLÁVESNICÍ (ZŮSTÁVÁ DOKUD HO NEZAVŘEŠ) -->
+    <div id="wrong-emoji-window" class="wrong-emoji-window" onclick="event.stopPropagation()">
+        <div class="wrong-emoji-window-top">
+            <button type="button" class="wrong-emoji-close" onclick="closeWrongEmojiWindow(event)" title="Zavřít okno">✕</button>
+        </div>
+        <div id="wrong-emoji-face" class="wrong-emoji-face">😜</div>
+    </div>
+
     <!-- VLASTNÍ ČÍSELNÁ KLÁVESNICE (KOTVENÁ NA PRAVÝ DOLNÍ ROH, TAŽENÍ ZA LEVÝ HORNÍ ROH ↔) -->
     <div id="custom-numpad" class="custom-numpad" onclick="event.stopPropagation()">
         <div id="numpad-resize-handle" class="numpad-resize-handle" title="Táhnutím šikmo zvětšíš nebo zmenšíš">↔</div>
@@ -923,12 +996,18 @@
         let activeChordElement = null;
         let activeSongRequestId = 0;
 
-        // Stav pro zadávání přímo v bublině, změnu velikosti a easter egg se smajlíkem
+        // Stav pro zadávání přímo v bublině, změnu velikosti a okno se smajlíkem
         let numpadValue = '';
-        let wrongNumberEmoji = '';
-        let wrongNumberTimeout = null;
-        const WRONG_NUMBER_EMOJIS = ['😜', '🙃', '🙈', '🤡'];
-        const WRONG_NUMBER_DURATION_MS = 2500;
+        let isWrongEmojiWindowOpen = false;
+        let lastWrongEmoji = '';
+
+        const WRONG_NUMBER_EMOJIS = [
+            '😜', '🙃', '🙈', '🤡', '🤪', '🤨', '🧐', '😵‍💫',
+            '🤠', '🥳', '🤩', '😎', '🫣', '🫡', '🫠', '🤭',
+            '🙄', '😒', '😬', '🤯', '🥶', '🥵', '🥴', '😈',
+            '👻', '👽', '🤖', '💩', '🐸', '🐵', '🦄', '🎸',
+            '🎤', '🍻', '🔥', '🎲', '🤦', '🤷', '😼', '🫶'
+        ];
 
         const NUMPAD_BASE_WIDTH = 168;
         const NUMPAD_MIN_WIDTH = 142;
@@ -944,7 +1023,7 @@
         let pinchStartDistance = 0;
         let pinchStartWidth = NUMPAD_BASE_WIDTH;
 
-        // Stav pro plynulé kotvení bubliny
+        // Stav pro plynulé kotvení bubliny a okna se smajlíkem
         let jumpBtnRafId = null;
 
         const SECRET_HOLD_DURATION_MS = 2000;
@@ -1098,18 +1177,34 @@
             document.body.classList.toggle('in-detail-view', Boolean(active));
         }
 
-        function clearWrongNumberEasterEgg() {
-            if (wrongNumberTimeout) {
-                clearTimeout(wrongNumberTimeout);
-                wrongNumberTimeout = null;
-            }
-            wrongNumberEmoji = '';
+        function pickRandomWrongEmoji() {
+            const pool = WRONG_NUMBER_EMOJIS.filter(e => e !== lastWrongEmoji);
+            const candidates = pool.length > 0 ? pool : WRONG_NUMBER_EMOJIS;
+            const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+            lastWrongEmoji = chosen;
+            return chosen;
+        }
+
+        function closeWrongEmojiWindow(event) {
+            if (event) event.stopPropagation();
+            isWrongEmojiWindowOpen = false;
+            const win = document.getElementById('wrong-emoji-window');
+            if (win) win.style.display = 'none';
+            updateBubbleDisplay(false);
+        }
+
+        function openWrongEmojiWindow() {
+            const win = document.getElementById('wrong-emoji-window');
+            const faceEl = document.getElementById('wrong-emoji-face');
+            if (!win || !faceEl) return;
+
+            faceEl.textContent = pickRandomWrongEmoji();
+            isWrongEmojiWindowOpen = true;
+            win.style.display = 'flex';
+            positionNumpadAndBubble();
         }
 
         function triggerWrongNumberEasterEgg() {
-            clearWrongNumberEasterEgg();
-            const emoji = WRONG_NUMBER_EMOJIS[Math.floor(Math.random() * WRONG_NUMBER_EMOJIS.length)];
-            wrongNumberEmoji = emoji;
             numpadValue = '';
 
             const pad = document.getElementById('custom-numpad');
@@ -1117,13 +1212,8 @@
             isDraggingHandle = false;
             pinchStartDistance = 0;
 
-            updateBubbleDisplay(true);
-
-            wrongNumberTimeout = setTimeout(() => {
-                wrongNumberTimeout = null;
-                wrongNumberEmoji = '';
-                updateBubbleDisplay(false);
-            }, WRONG_NUMBER_DURATION_MS);
+            updateBubbleDisplay(false);
+            openWrongEmojiWindow();
         }
 
         function clampNumpadWidth(desiredWidth) {
@@ -1144,9 +1234,7 @@
             btn.style.padding = `0 ${Math.max(6, Math.round(7 * clampedRatio))}px`;
 
             let baseFont = 15;
-            if (wrongNumberEmoji) {
-                baseFont = 16;
-            } else if (numpadValue.length >= 3) {
+            if (numpadValue.length >= 3) {
                 baseFont = 11;
             } else if (numpadValue.length > 0) {
                 baseFont = 12.5;
@@ -1284,6 +1372,28 @@
             return Boolean(pad && pad.style.display === 'flex');
         }
 
+        function positionWrongEmojiWindow(anchorCenterX, anchorTopY, btnH) {
+            const win = document.getElementById('wrong-emoji-window');
+            if (!win || !isWrongEmojiWindowOpen) return;
+
+            const margin = 8;
+            const winW = win.offsetWidth || 66;
+            const winH = win.offsetHeight || 62;
+            const gap = 6;
+
+            let winLeft = anchorCenterX - winW / 2;
+            winLeft = Math.max(margin, Math.min(window.innerWidth - winW - margin, winLeft));
+
+            let winTop = anchorTopY - winH - gap;
+            if (winTop < margin) {
+                winTop = anchorTopY + btnH + gap;
+            }
+            winTop = Math.max(margin, Math.min(window.innerHeight - winH - margin, winTop));
+
+            win.style.left = `${Math.round(winLeft)}px`;
+            win.style.top = `${Math.round(winTop)}px`;
+        }
+
         function positionNumpadAndBubble() {
             const btn = document.getElementById('jump-number-btn');
             const pad = document.getElementById('custom-numpad');
@@ -1311,9 +1421,17 @@
                     }
                 }
 
+                const roundedY = Math.round(targetY);
                 btn.style.right = '24px';
                 btn.style.left = 'auto';
-                btn.style.transform = `translate3d(0, ${Math.round(targetY)}px, 0)`;
+                btn.style.transform = `translate3d(0, ${roundedY}px, 0)`;
+
+                if (isWrongEmojiWindowOpen) {
+                    const btnRect = btn.getBoundingClientRect();
+                    const centerX = btnRect.width > 0 ? (btnRect.left + btnRect.width / 2) : (window.innerWidth - 24 - btnW / 2);
+                    const topY = btnRect.height > 0 ? btnRect.top : roundedY;
+                    positionWrongEmojiWindow(centerX, topY, btnH);
+                }
                 return;
             }
 
@@ -1343,9 +1461,14 @@
             }
             btnTop = Math.max(margin, btnTop);
 
+            const roundedBtnTop = Math.round(btnTop);
             btn.style.left = `${Math.round(btnLeft)}px`;
             btn.style.right = 'auto';
-            btn.style.transform = `translate3d(0, ${Math.round(btnTop)}px, 0)`;
+            btn.style.transform = `translate3d(0, ${roundedBtnTop}px, 0)`;
+
+            if (isWrongEmojiWindowOpen) {
+                positionWrongEmojiWindow(padCenterX, roundedBtnTop, btnH);
+            }
         }
 
         function syncJumpBtnToSongListEnd() {
@@ -1362,11 +1485,9 @@
             if (!btn) return;
 
             btn.classList.toggle('numpad-open', isNumpadOpen());
-            btn.classList.toggle('error', Boolean(isError || wrongNumberEmoji));
+            btn.classList.toggle('error', Boolean(isError));
 
-            if (wrongNumberEmoji) {
-                btn.textContent = wrongNumberEmoji;
-            } else if (numpadValue.length > 0) {
+            if (numpadValue.length > 0) {
                 btn.textContent = numpadValue;
             } else {
                 btn.textContent = '#';
@@ -1383,23 +1504,23 @@
             const pad = document.getElementById('custom-numpad');
             if (!pad) return;
 
-            clearWrongNumberEasterEgg();
+            closeWrongEmojiWindow();
             numpadValue = '';
             pad.style.display = 'flex';
             applyNumpadWidth(numpadWidth, false);
             updateBubbleDisplay(false);
         }
 
-        function hideNumpad(preserveEasterEgg = false) {
+        function hideNumpad(keepEmojiWindow = false) {
             const pad = document.getElementById('custom-numpad');
             if (pad) pad.style.display = 'none';
             isDraggingHandle = false;
             pinchStartDistance = 0;
             numpadValue = '';
-            if (!preserveEasterEgg) {
-                clearWrongNumberEasterEgg();
+            if (!keepEmojiWindow) {
+                closeWrongEmojiWindow();
             }
-            updateBubbleDisplay(Boolean(preserveEasterEgg && wrongNumberEmoji));
+            updateBubbleDisplay(false);
         }
 
         function handleBubbleClick(event) {
@@ -1418,7 +1539,7 @@
         }
 
         function numpadPressDigit(digit) {
-            clearWrongNumberEasterEgg();
+            closeWrongEmojiWindow();
             if (numpadValue.length >= 4) return;
             if (numpadValue === '' && digit === '0') return;
             numpadValue += String(digit);
@@ -1426,7 +1547,7 @@
         }
 
         function numpadBackspace() {
-            clearWrongNumberEasterEgg();
+            closeWrongEmojiWindow();
             if (numpadValue.length === 0) return;
             numpadValue = numpadValue.slice(0, -1);
             updateBubbleDisplay(false);
@@ -1894,6 +2015,9 @@
                     e.stopPropagation();
                     hideNumpad(false);
                     return;
+                }
+                if (isWrongEmojiWindowOpen && !e.target.closest('#wrong-emoji-window') && !e.target.closest('#jump-number-btn')) {
+                    closeWrongEmojiWindow();
                 }
                 if (!e.target.closest('.chord') && !e.target.closest('#chord-popover')) {
                     hideChordDiagram();

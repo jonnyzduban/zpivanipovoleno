@@ -11,27 +11,6 @@
 
    G/E  F#m   A   G/E  F#m    A   G/E   F#m    A      G   D
 R: Vá - že - ní, do - spě - lí, rač - te   vsát z postelí.
-
-    D       F      G            D
-1. V naší, v naší, v naší ruině straší
-        G          D            C           D
-   tak honem domů braši jsme v strašidelný kaši
-
-2. Nočním vzduchem se prohání duch s duchem        
-   jsou slyšet pouhým uchem a páchnou hrozným puchem
-
-3. Bílá paní tě plácne bílou dlaní
-   a upír právě shání si oběť na mlsání
-
-   G                       C       A
-R. Vědecky vzato Bílá paní neexistuje
-    G           D    C       A
-   a co když tu je - neexistuje
-   Vědecky vzato žádný upír neexistuje
-   a co když tu je - neexistuje
-
-4. V naší, v naší, v naší ruině straší     
-   tak honem domů braši jsme v strašidelný kaši
        
   D        F#    G  Em            A7
 1. Hajný je lesa pán zvěří je milován.
@@ -60,6 +39,25 @@ Děti: Slibuju za kluky, slibuju za holky
 3. Tomu já říkám plán, tímto je ujednán.
    /: Hajný je lesa pán, je mládeží a zvěří milován. :/
 
+    D       F      G            D
+1. V naší, v naší, v naší ruině straší
+        G          D            C           D
+   tak honem domů braši jsme v strašidelný kaši
+
+2. Nočním vzduchem se prohání duch s duchem        
+   jsou slyšet pouhým uchem a páchnou hrozným puchem
+
+3. Bílá paní tě plácne bílou dlaní
+   a upír právě shání si oběť na mlsání
+   G                       C       A
+R. Vědecky vzato Bílá paní neexistuje
+    G           D    C       A
+   a co když tu je - neexistuje
+   Vědecky vzato žádný upír neexistuje
+   a co když tu je - neexistuje
+
+4. V naší, v naší, v naší ruině straší     
+   tak honem domů braši jsme v strašidelný kaši
 
       D         G      D       A
 1. /: Skřítkové tesaři vylezte z mechu, :/

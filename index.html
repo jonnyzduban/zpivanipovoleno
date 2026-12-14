@@ -447,6 +447,83 @@
             border-color: color-mix(in srgb, var(--song-number-color) 55%, var(--border-color));
         }
 
+        /* Skrytý vtipný GIF pro neobsazené číslo písně */
+        .missing-gif-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 4800;
+            background: rgba(10, 10, 10, 0.72);
+            backdrop-filter: blur(3px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .missing-gif-card {
+            position: relative;
+            background-color: var(--card-bg);
+            border: 1.5px solid var(--accent-color);
+            border-radius: 14px;
+            padding: 10px 10px 12px 10px;
+            max-width: 340px;
+            width: 100%;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            animation: chordPopIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .missing-gif-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--accent-color);
+            padding: 0 2px;
+        }
+
+        .missing-gif-close {
+            background: transparent;
+            border: none;
+            color: var(--muted-text);
+            font-size: 16px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+
+        .missing-gif-close:hover {
+            color: var(--text-color);
+            background-color: var(--card-hover);
+        }
+
+        .missing-gif-img {
+            width: 100%;
+            min-height: 150px;
+            max-height: 260px;
+            object-fit: contain;
+            border-radius: 10px;
+            background-color: var(--bg-color);
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+
+        .missing-gif-img:active {
+            transform: scale(0.98);
+        }
+
+        .missing-gif-hint {
+            font-size: 10.5px;
+            color: var(--muted-text);
+            text-align: center;
+        }
+
         /* Detail Písně */
         .song-detail {
             display: none;
@@ -806,6 +883,18 @@
         <div id="chord-popover-note" class="chord-popover-note"></div>
     </div>
 
+    <!-- SKRYTÝ AUTO-GIF PRO NEOBSACENÉ ČÍSLO PÍSNĚ -->
+    <div id="missing-gif-modal" class="missing-gif-modal" onclick="hideMissingSongGif()">
+        <div class="missing-gif-card" onclick="event.stopPropagation()">
+            <div class="missing-gif-header">
+                <span id="missing-gif-title">👀 Tuhle písničku tu nemáme!</span>
+                <button type="button" class="missing-gif-close" onclick="hideMissingSongGif()" title="Zavřít">✕</button>
+            </div>
+            <img id="missing-gif-img" class="missing-gif-img" src="" alt="Vtipný GIF" onclick="cycleMissingSongGif()">
+            <div class="missing-gif-hint">Kliknutím na GIF přepneš na další • Samo zmizí za 5 s</div>
+        </div>
+    </div>
+
     <!-- VLASTNÍ ČÍSELNÁ KLÁVESNICE (KOTVENÁ NA PRAVÝ DOLNÍ ROH, TAŽENÍ ZA LEVÝ HORNÍ ROH ↔) -->
     <div id="custom-numpad" class="custom-numpad" onclick="event.stopPropagation()">
         <div id="numpad-resize-handle" class="numpad-resize-handle" title="Táhnutím šikmo zvětšíš nebo zmenšíš">↔</div>
@@ -931,6 +1020,18 @@
         const BUBBLE_BASE_SIZE = 34;
         let numpadWidth = NUMPAD_BASE_WIDTH;
         const NUMPAD_WIDTH_STORAGE_KEY = 'custom_numpad_width_v1';
+
+        // Stav pro automaticky generované vtipné GIFy (bez ukládání odkazů do kódu)
+        const AUTO_GIF_TOPICS = ['funny', 'oops', 'awkward', 'fail', 'confused', 'drama', 'singing'];
+        const GIPHY_PUBLIC_SEARCH_BASE = 'https://api.giphy.com/v1/gifs/search';
+        // Volitelně si můžeš vložit vlastní bezplatný GIPHY API klíč z developers.giphy.com
+        const GIPHY_API_KEY = '';
+        let autoGifPool = [];
+        let seenGifUrls = new Set();
+        let lastMissingSongNumber = '';
+        let missingGifAutoCloseTimer = null;
+        let missingGifRequestId = 0;
+        const MISSING_GIF_AUTO_CLOSE_MS = 5000;
 
         let isDraggingHandle = false;
         let dragStartX = 0;
@@ -1084,6 +1185,163 @@
 
         let noClickCount = 0;
 
+        function clearMissingGifTimer() {
+            if (missingGifAutoCloseTimer) {
+                clearTimeout(missingGifAutoCloseTimer);
+                missingGifAutoCloseTimer = null;
+            }
+        }
+
+        function resetMissingGifTimer() {
+            clearMissingGifTimer();
+            missingGifAutoCloseTimer = setTimeout(() => {
+                hideMissingSongGif();
+            }, MISSING_GIF_AUTO_CLOSE_MS);
+        }
+
+        async function fetchAutoGifBatch() {
+            const topic = AUTO_GIF_TOPICS[Math.floor(Math.random() * AUTO_GIF_TOPICS.length)];
+            const offset = Math.floor(Math.random() * 25);
+            const params = new URLSearchParams({
+                q: topic,
+                limit: '15',
+                offset: String(offset),
+                rating: 'pg-13'
+            });
+            if (GIPHY_API_KEY) {
+                params.set('api_key', GIPHY_API_KEY);
+            }
+
+            const response = await fetchWithTimeout(`${GIPHY_PUBLIC_SEARCH_BASE}?${params.toString()}`, 4500);
+            if (!response.ok) {
+                throw new Error('GIF search failed');
+            }
+            const json = await response.json();
+            const items = Array.isArray(json.data) ? json.data : [];
+
+            const urls = items
+                .map(item => {
+                    const imgs = item && item.images ? item.images : {};
+                    return (
+                        (imgs.downsized && imgs.downsized.url) ||
+                        (imgs.fixed_height && imgs.fixed_height.url) ||
+                        (imgs.original && imgs.original.url) ||
+                        ''
+                    );
+                })
+                .filter(Boolean);
+
+            if (urls.length === 0) {
+                throw new Error('No GIF URLs returned');
+            }
+
+            for (let i = urls.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [urls[i], urls[j]] = [urls[j], urls[i]];
+            }
+
+            autoGifPool.push(...urls);
+        }
+
+        async function getNextAutoGifUrl() {
+            if (autoGifPool.length === 0) {
+                await fetchAutoGifBatch();
+            }
+
+            let chosen = null;
+            while (autoGifPool.length > 0) {
+                const candidate = autoGifPool.pop();
+                if (!seenGifUrls.has(candidate)) {
+                    chosen = candidate;
+                    break;
+                }
+                if (!chosen) chosen = candidate;
+            }
+
+            if (chosen) {
+                seenGifUrls.add(chosen);
+                if (seenGifUrls.size > 80) {
+                    const first = seenGifUrls.values().next().value;
+                    seenGifUrls.delete(first);
+                }
+            }
+
+            if (autoGifPool.length < 3) {
+                fetchAutoGifBatch().catch(() => {});
+            }
+
+            return chosen;
+        }
+
+        async function loadAndShowNextMissingGif() {
+            const reqId = ++missingGifRequestId;
+            const img = document.getElementById('missing-gif-img');
+            const title = document.getElementById('missing-gif-title');
+            if (!img) return;
+
+            if (title) {
+                title.textContent = lastMissingSongNumber
+                    ? `👀 Číslo ${lastMissingSongNumber} tu zatím není!`
+                    : '👀 Tuhle písničku tu nemáme!';
+            }
+
+            img.style.opacity = '0.55';
+            resetMissingGifTimer();
+
+            try {
+                const gifUrl = await getNextAutoGifUrl();
+                if (reqId !== missingGifRequestId) return;
+                if (!gifUrl) {
+                    hideMissingSongGif();
+                    return;
+                }
+
+                img.onload = () => {
+                    if (reqId === missingGifRequestId) {
+                        img.style.opacity = '1';
+                        resetMissingGifTimer();
+                    }
+                };
+                img.onerror = () => {
+                    if (reqId === missingGifRequestId) {
+                        hideMissingSongGif();
+                    }
+                };
+                img.src = gifUrl;
+            } catch (e) {
+                if (reqId === missingGifRequestId) {
+                    hideMissingSongGif();
+                }
+            }
+        }
+
+        function showMissingSongGif(enteredNumber) {
+            const modal = document.getElementById('missing-gif-modal');
+            if (!modal) return;
+
+            lastMissingSongNumber = String(enteredNumber || '');
+            modal.style.display = 'flex';
+            loadAndShowNextMissingGif();
+        }
+
+        function cycleMissingSongGif() {
+            loadAndShowNextMissingGif();
+        }
+
+        function hideMissingSongGif() {
+            missingGifRequestId++;
+            clearMissingGifTimer();
+            const modal = document.getElementById('missing-gif-modal');
+            const img = document.getElementById('missing-gif-img');
+            if (modal) modal.style.display = 'none';
+            if (img) {
+                img.onload = null;
+                img.onerror = null;
+                img.removeAttribute('src');
+                img.style.opacity = '1';
+            }
+        }
+
         function isDetailViewActive() {
             const detailEl = document.getElementById('view-detail');
             return Boolean(detailEl && detailEl.style.display === 'flex');
@@ -1189,7 +1447,6 @@
             const onDragMove = (clientX, clientY, e) => {
                 if (!isDraggingHandle) return;
                 if (e && e.cancelable) e.preventDefault();
-                // Šikmý tah od pravého dolního rohu: nahoru-doleva zvětšuje, dolů-doprava zmenšuje
                 const deltaX = dragStartX - clientX;
                 const deltaY = dragStartY - clientY;
                 const diagonalDelta = (deltaX + deltaY) * 0.72;
@@ -1283,7 +1540,6 @@
                 return;
             }
 
-            // Pravý dolní roh klávesnice je pevně ukotven na (window.innerWidth - rightGap, window.innerHeight - bottomGap)
             const actualPadW = pad.offsetWidth || numpadWidth;
             const actualPadH = pad.offsetHeight || 152;
             const bubbleGap = 8;
@@ -1296,7 +1552,6 @@
             pad.style.right = 'auto';
             pad.style.bottom = 'auto';
 
-            // Střed bubliny je vždy zarovnaný na vodorovný střed aktuální šířky klávesnice
             const padCenterX = padLeft + actualPadW / 2;
             let btnLeft = padCenterX - btnW / 2;
             btnLeft = Math.max(margin, Math.min(window.innerWidth - btnW - margin, btnLeft));
@@ -1349,6 +1604,7 @@
             const pad = document.getElementById('custom-numpad');
             if (!pad) return;
 
+            hideMissingSongGif();
             numpadValue = '';
             pad.style.display = 'flex';
             applyNumpadWidth(numpadWidth, false);
@@ -1396,14 +1652,20 @@
             const dataSource = isInSecretMode ? secretSongs : allSongs;
             if (!dataSource || dataSource.length === 0) return;
 
-            const maxAllowed = Math.min(1000, dataSource.length);
             const num = parseInt(numpadValue, 10);
 
-            if (!numpadValue || !Number.isInteger(num) || num < 1 || num > maxAllowed) {
-                updateBubbleDisplay(true);
+            if (!numpadValue || !Number.isInteger(num) || num < 1 || num > dataSource.length) {
+                const rawNum = numpadValue;
+                hideNumpad();
+                if (rawNum) {
+                    showMissingSongGif(rawNum);
+                } else {
+                    updateBubbleDisplay(true);
+                }
                 return;
             }
 
+            hideMissingSongGif();
             const index = num - 1;
             const song = dataSource[index];
             if (!song) return;
@@ -1789,6 +2051,7 @@
             initNumpadWidth();
             setupNumpadResizeControls();
             positionNumpadAndBubble();
+            fetchAutoGifBatch().catch(() => {});
 
             window.addEventListener('scroll', syncJumpBtnToSongListEnd, { passive: true });
             window.addEventListener('resize', () => {
@@ -2134,6 +2397,7 @@
             cancelSecretTimer();
             hideChordDiagram();
             hideNumpad();
+            hideMissingSongGif();
             setDetailViewClass(true);
             document.body.classList.remove('stage-mode');
 
@@ -2247,6 +2511,7 @@
 
         function goHome() {
             hideChordDiagram();
+            hideMissingSongGif();
             document.body.classList.remove('stage-mode');
             history.replaceState({ view: 'list' }, '', window.location.pathname);
             showListUI(false);
@@ -2260,6 +2525,7 @@
         async function showListUI(fromPopState = false, restoreSecret = false) {
             hideChordDiagram();
             hideNumpad();
+            hideMissingSongGif();
             setDetailViewClass(false);
             await releaseWakeLock();
             document.body.classList.remove('stage-mode');
@@ -2558,6 +2824,7 @@
             cancelSecretTimer();
             hideChordDiagram();
             hideNumpad();
+            hideMissingSongGif();
             document.body.classList.remove('stage-mode');
 
             if (!state || state.view === 'list' || window.location.hash === '') {

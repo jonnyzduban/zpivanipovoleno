@@ -499,7 +499,7 @@
             letter-spacing: 0;
             word-spacing: 0;
             white-space: pre;
-            overflow-x: auto;
+            overflow: auto;
             -webkit-overflow-scrolling: touch;
             color: var(--text-color);
             margin: 0;
@@ -910,6 +910,7 @@
         let secretSongs = [];
         let currentFilteredSongs = [];
         let currentFontSize = 14;
+        let manualFontOverride = false;
         let wakeLock = null;
         let secretTimer = null;
         let secretPulseTimeout = null;
@@ -934,7 +935,7 @@
             '🤑', '🤗', '🤭', '🤫', '🤔', '🤐', '🤨', '😐',
             '😑', '😶', '😏', '😒', '🙄', '😬', '🤥', '😌',
             '😔', '😪', '🤤', '😴', '😷', '🤒', '🤕', '🤢',
-            '🤮', '🤧', '🥵', '🥶', '🥴', ' dizzy', '🤯', '🤠',
+            '🤮', '🤧', '🥵', '🥶', '🥴', 'dizzy', '🤯', '🤠',
             '🥳', '😎', '🤓', '🧐', '😕', '😟', '🙁', '😮',
             '😯', '😲', '😳', '🥺', '😦', '😧', '😨', '😰',
             '😥', '😢', '😭', '😱', '😖', '😣', '😞', '😓',
@@ -1497,7 +1498,7 @@
             if (isLyricsOnlyMode) {
                 hideChordDiagram();
             }
-            if (shouldRefit && isDetailViewActive()) {
+            if (shouldRefit && isDetailViewActive() && !manualFontOverride) {
                 scheduleAutoFitFont();
             }
         }
@@ -1848,7 +1849,7 @@
             window.addEventListener('resize', () => {
                 applyNumpadWidth(numpadWidth, false);
                 syncJumpBtnToSongListEnd();
-                if (isDetailViewActive()) {
+                if (isDetailViewActive() && !manualFontOverride) {
                     scheduleAutoFitFont();
                 }
             }, { passive: true });
@@ -1957,6 +1958,7 @@
             if (!dataSource || dataSource.length === 0) return;
 
             isAnimating = true;
+            manualFontOverride = false;
             hideChordDiagram();
 
             const contentElem = document.getElementById('detail-content');
@@ -1993,6 +1995,7 @@
                     ? newText
                     : getHighlightedSongHtml(song.url, newText);
                 contentElem.scrollLeft = 0;
+                contentElem.scrollTop = 0;
                 window.scrollTo(0, 0);
                 scheduleAutoFitFont();
 
@@ -2019,7 +2022,9 @@
                 hideChordDiagram();
                 document.body.classList.toggle('stage-mode');
                 setTimeout(() => {
-                    scheduleAutoFitFont();
+                    if (!manualFontOverride) {
+                        scheduleAutoFitFont();
+                    }
                     positionNumpadAndBubble();
                 }, 50);
             }
@@ -2191,6 +2196,7 @@
             cancelSecretTimer();
             hideChordDiagram();
             hideNumpad();
+            manualFontOverride = false;
             setDetailViewClass(true);
             document.body.classList.remove('stage-mode');
 
@@ -2198,6 +2204,7 @@
             document.getElementById('view-detail').style.display = 'flex';
             document.getElementById('detail-title').innerHTML = `${songNumber}. ${song.formattedName}`;
             document.getElementById('detail-content').scrollLeft = 0;
+            document.getElementById('detail-content').scrollTop = 0;
             positionNumpadAndBubble();
             
             requestWakeLock();
@@ -2205,9 +2212,12 @@
         }
 
         function scheduleAutoFitFont() {
+            if (manualFontOverride) return;
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
-                    autoFitFont();
+                    if (!manualFontOverride) {
+                        autoFitFont();
+                    }
                 });
             });
         }
@@ -2221,6 +2231,7 @@
             if (cachedText !== null) {
                 contentElem.innerHTML = getHighlightedSongHtml(url, cachedText);
                 contentElem.scrollLeft = 0;
+                contentElem.scrollTop = 0;
                 window.scrollTo(0, 0);
                 scheduleAutoFitFont();
                 prefetchAdjacentSongs(currentSongIndex, dataSource);
@@ -2228,8 +2239,14 @@
                 loadSongTextNetwork(url, { timeoutMs: 6000, lowPriority: true })
                     .then(freshText => {
                         if (reqId === activeSongRequestId && freshText !== cachedText) {
+                            const prevScrollTop = contentElem.scrollTop;
+                            const prevScrollLeft = contentElem.scrollLeft;
                             contentElem.innerHTML = getHighlightedSongHtml(url, freshText);
-                            scheduleAutoFitFont();
+                            contentElem.scrollTop = prevScrollTop;
+                            contentElem.scrollLeft = prevScrollLeft;
+                            if (!manualFontOverride) {
+                                scheduleAutoFitFont();
+                            }
                         }
                     })
                     .catch(() => {});
@@ -2243,6 +2260,7 @@
 
                 contentElem.innerHTML = getHighlightedSongHtml(url, text);
                 contentElem.scrollLeft = 0;
+                contentElem.scrollTop = 0;
                 window.scrollTo(0, 0);
                 scheduleAutoFitFont();
                 prefetchAdjacentSongs(currentSongIndex, dataSource);
@@ -2274,6 +2292,7 @@
         }
 
         function autoFitFont() {
+            if (manualFontOverride) return;
             const contentElem = document.getElementById('detail-content');
             if (!contentElem) return;
             const containerWidth = contentElem.clientWidth;
@@ -2309,6 +2328,7 @@
 
         function changeFontSize(delta) {
             hideChordDiagram();
+            manualFontOverride = true;
             currentFontSize = Math.max(7, Math.min(32, currentFontSize + delta));
             document.getElementById('detail-content').style.fontSize = currentFontSize + 'px';
         }
@@ -2328,6 +2348,7 @@
         async function showListUI(fromPopState = false, restoreSecret = false) {
             hideChordDiagram();
             hideNumpad();
+            manualFontOverride = false;
             setDetailViewClass(false);
             await releaseWakeLock();
             document.body.classList.remove('stage-mode');
@@ -2626,6 +2647,7 @@
             cancelSecretTimer();
             hideChordDiagram();
             hideNumpad();
+            manualFontOverride = false;
             document.body.classList.remove('stage-mode');
 
             if (!state || state.view === 'list' || window.location.hash === '') {

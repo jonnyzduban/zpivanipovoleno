@@ -781,16 +781,16 @@
             <h2 style="color: var(--accent-color, #ff9800); margin-bottom: 12px; font-size: 18px; font-weight: 700;">VAROVÁNÍ PŘED VSTUPEM</h2>
             
             <p id="gate-text" style="font-size: 14px; line-height: 1.5; margin-bottom: 20px;">
-                Tento web obsahuje texty písní, které mohou způsobit falešný zpěv, nekontrolovatelný hluk a potřebu nalít si další drink.<br><br>
-                <strong>Jsi fyzicky i psychicky připraven/a zpívat z plných plic?</strong>
+                Tento web obsahuje písně, které spolehlivě spustí falešný zpěv, nekontrolovatelný řev a okamžitou potřebu nalít si alkohol nebo Kofolu. ✌️<br><br>
+                <strong>Jsi ready zpívat tak nahlas, ať nás všichni slyší?</strong>
             </p>
 
             <div style="display: flex; flex-direction: column; gap: 10px;">
                 <button onclick="acceptGate()" style="font-family: 'Plus Jakarta Sans', sans-serif; background: var(--accent-color, #ff9800); color: #121212; border: none; padding: 12px 16px; border-radius: 10px; font-weight: 700; font-size: 15px; cursor: pointer;">
-                    🎵 ANO, CHCI ZPÍVAT!
+                    🎵 ANO, ROZJEĎME TO!
                 </button>
                 <button id="btn-no" onclick="rejectGate()" style="font-family: 'Plus Jakarta Sans', sans-serif; background: transparent; color: var(--muted-text, #9c9891); border: 1px solid var(--border-color, #333333); padding: 10px 16px; border-radius: 10px; font-size: 13px; cursor: pointer;">
-                    🏃 Ne, jsem srab a budu jen mlčet
+                    🏃 Ne, jsem dneska jen kulisa
                 </button>
             </div>
         </div>
@@ -836,7 +836,7 @@
         <header id="main-header">
             <div id="header-title" class="header-title" onclick="goHome()">🔥 Zpívání povoleno 2.0</div>
             <div class="header-controls">
-                <button class="btn-theme btn-lyrics-only" id="btn-lyrics-only" onclick="toggleLyricsOnly(event)" title="Režim jen text / skrýt akordy">🎸</button>
+                <button class="btn-theme btn-lyrics-only" id="btn-lyrics-only" onclick="toggleLyricsOnly(event)" title="Přepnout na režim jen text">🎤</button>
                 <button class="btn-theme" id="btn-theme" onclick="toggleTheme(event)" title="Přepnout motiv">☀️</button>
             </div>
         </header>
@@ -1084,19 +1084,15 @@
         // Texty a tlačítka pro přemlouvání u varování
         const noResponses = [
             {
-                text: "<strong>Ale no tak...</strong> U ohně přece nezpívají jen slavíci! Jsi si fakt jistý/á, že nechceš vydat ani hláska?",
-                btnNo: "Fakt nechci, mám strach"
+                text: "<strong>Nenech se prosit!</strong> Kytara už je naladěná (skoro) a pár piv to srovná. Dáš tomu aspoň šanci?",
+                btnNo: "Pořád ne, radši budu dělat nábytek"
             },
             {
-                text: "<strong>Nenech se prosit!</strong> Když dáš pár piva nebo panáků, půjde to samo. Dáš tomu šanci?",
-                btnNo: "Stále ne, budu jen koukat do ohně"
+                text: "<strong>Tvrdý oříšek...</strong> Poslední šance vyhnout se ostudě. Budeš už zpívat nebo jen blbě čumět?",
+                btnNo: "Jo, dneska mám tichou domácnost"
             },
             {
-                text: "<strong>Ty jsi ale tvrdohlavý/á...</strong> Poslední šance. Opravdu tu chceš jen tak sedět jako pecka?",
-                btnNo: "Jo, jsem mrzout"
-            },
-            {
-                text: "<strong>Blbý, musíte zpívat všichni!</strong><br><br>Tady není žádné 'neexistuje'. Dneska se zkrátka zpívá, tak otvírej pusu a přidej se!",
+                text: "<strong>Blbý, zpívat musí všichni!</strong><br><br>Tady nikdo z výjimky neodejde. Rozcvič hlasivky, nalij si a jedem!",
                 btnNo: null
             }
         ];
@@ -1492,8 +1488,9 @@
             const btn = document.getElementById('btn-lyrics-only');
             if (btn) {
                 btn.classList.toggle('active', isLyricsOnlyMode);
-                btn.innerText = isLyricsOnlyMode ? '🎤' : '🎸';
-                btn.title = isLyricsOnlyMode ? 'Jen text (kliknutím zobrazíš akordy)' : 'Akordy zapnuty (kliknutím skryješ akordy)';
+                // Akordy vidět -> mikrofon (kliknutím skryješ); akordy skryté -> kytara (kliknutím zobrazíš)
+                btn.innerText = isLyricsOnlyMode ? '🎸' : '🎤';
+                btn.title = isLyricsOnlyMode ? 'Přepnout na akordy' : 'Přepnout na režim jen text';
             }
             if (isLyricsOnlyMode) {
                 hideChordDiagram();

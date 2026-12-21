@@ -779,7 +779,7 @@
         <div style="background: var(--card-bg, #1e1e1e); border: 1.5px solid var(--accent-color, #ff9800); border-radius: 16px; padding: 24px 20px; max-width: 420px; text-align: center; color: var(--text-color, #e6e4e0); box-shadow: 0 14px 36px rgba(0,0,0,0.7);">
             <div style="font-size: 38px; margin-bottom: 10px;">🔞 🔥</div>
             <h2 style="color: var(--accent-color, #ff9800); margin-bottom: 12px; font-size: 18px; font-weight: 700;">VAROVÁNÍ PŘED VSTUPEM</h2>
-            
+
             <p id="gate-text" style="font-size: 14px; line-height: 1.5; margin-bottom: 20px;">
                 Tento web obsahuje písně, které spolehlivě spustí falešný zpěv, nekontrolovatelný řev a okamžitou potřebu nalít si alkohol nebo Kofolu. ✌️<br><br>
                 <strong>Jsi ready zpívat tak nahlas, ať nás všichni slyší?</strong>
@@ -850,7 +850,7 @@
             <div class="song-list" id="song-list">
                 <div style="text-align: center; color: var(--muted-text); padding: 20px;">Načítám seznam písní...</div>
             </div>
-            
+
             <!-- VAROVÁNÍ -->
             <div class="warning-banner" id="warning-banner">
                 <strong>Varování:</strong> Anděl, Stánky a Tři kříže mají ban! &nbsp; Zrušení zákazu 1 000 Kč/píseň ✌️
@@ -874,9 +874,9 @@
 
     <footer id="main-footer">
         <div class="footer-center">
-            <a href="https://www.instagram.com/jonnyzduban/" 
-               target="_blank" 
-               rel="noopener noreferrer" 
+            <a href="https://www.instagram.com/jonnyzduban/"
+               target="_blank"
+               rel="noopener noreferrer"
                title="Instagram">
                 <svg viewBox="0 0 24 24" width="20" height="20">
                     <defs>
@@ -893,7 +893,7 @@
                 <span style="margin-left: 6px;">Jonnyzduban</span>
             </a>
         </div>
-        
+
         <div id="secret-trigger-area"
              class="secret-trigger-area"
              onmousedown="startSecretTimer(event)"
@@ -906,6 +906,10 @@
     </footer>
 
     <script>
+        // Nastavení GitHub repozitáře (nutné pro vlastní doménu zpivanipovoleno.cz)
+        const GITHUB_OWNER = 'JONNYZDUBAN'; // uprav na svůj GitHub účet
+        const GITHUB_REPO  = '';            // uprav na název repozitáře (např. 'zpivani')
+
         let allSongs = [];
         let secretSongs = [];
         let currentFilteredSongs = [];
@@ -924,7 +928,6 @@
         let activeChordElement = null;
         let activeSongRequestId = 0;
 
-        // Stav pro zadávání přímo v bublině, změnu velikosti a trvalý easter egg se smajlíkem nad otevřenou klávesnicí
         let numpadValue = '';
         let wrongNumberEmoji = '';
         let lastWrongNumberEmoji = '';
@@ -935,14 +938,14 @@
             '🤑', '🤗', '🤭', '🤫', '🤔', '🤐', '🤨', '😐',
             '😑', '😶', '😏', '😒', '🙄', '😬', '🤥', '😌',
             '😔', '😪', '🤤', '😴', '😷', '🤒', '🤕', '🤢',
-            '🤮', '🤧', '🥵', '🥶', '🥴', 'dizzy', '🤯', '🤠',
+            '🤮', '🤧', '🥵', '🥶', '🥴', '😵‍💫', '🤯', '🤠',
             '🥳', '😎', '🤓', '🧐', '😕', '😟', '🙁', '😮',
             '😯', '😲', '😳', '🥺', '😦', '😧', '😨', '😰',
             '😥', '😢', '😭', '😱', '😖', '😣', '😞', '😓',
             '😩', '😫', '🥱', '😤', '😡', '😠', '🤬', '😈',
             '👿', '💀', '☠️', '💩', '🤡', '👹', '👺', '👻',
             '👽', '👾', '🤖', '🙈', '🙉', '🙊'
-        ].map(e => e.trim());
+        ];
 
         const NUMPAD_BASE_WIDTH = 168;
         const NUMPAD_MIN_WIDTH = 142;
@@ -958,47 +961,38 @@
         let pinchStartDistance = 0;
         let pinchStartWidth = NUMPAD_BASE_WIDTH;
 
-        // Stav pro plynulé kotvení bubliny
         let jumpBtnRafId = null;
 
         const SECRET_HOLD_DURATION_MS = 2000;
         const SECRET_WAVE_DELAY_MS = 350;
 
-        // Rychlá paměťová + offline keš pro texty a HTML písní
         const songTextCache = new Map();
         const highlightedHtmlCache = new Map();
         const inflightSongFetches = new Map();
         const TEXT_CACHE_PREFIX = 'song_txt_v1:';
         const MAX_STORED_SONGS = 180;
         let backgroundPrefetchStarted = false;
-        
+
         let clickCount = 0;
         let clickTimer = null;
 
-        // Gesta pro přejetí prstem
         let touchStartX = 0;
         let touchStartY = 0;
         let touchStartScrollLeft = 0;
 
-        // Databáze kytarových hmatů: [E, A, D, G, B(H), e], baseFret, barre (volitelně)
         const CHORD_SHAPES = {
-            // C
             'C':      { frets: [-1, 3, 2, 0, 1, 0], baseFret: 1 },
             'Cm':     { frets: [-1, 3, 5, 5, 4, 3], baseFret: 3, barre: 3 },
             'C7':     { frets: [-1, 3, 2, 3, 1, 0], baseFret: 1 },
             'Cm7':    { frets: [-1, 3, 5, 3, 4, 3], baseFret: 3, barre: 3 },
             'Cmaj7':  { frets: [-1, 3, 2, 0, 0, 0], baseFret: 1 },
             'Csus4':  { frets: [-1, 3, 3, 0, 1, 1], baseFret: 1 },
-
-            // C# / Db
             'C#':     { frets: [-1, 4, 6, 6, 6, 4], baseFret: 4, barre: 4 },
             'Db':     { frets: [-1, 4, 6, 6, 6, 4], baseFret: 4, barre: 4 },
             'C#m':    { frets: [-1, 4, 6, 6, 5, 4], baseFret: 4, barre: 4 },
             'Dbm':    { frets: [-1, 4, 6, 6, 5, 4], baseFret: 4, barre: 4 },
             'C#7':    { frets: [-1, 4, 6, 4, 6, 4], baseFret: 4, barre: 4 },
             'C#m7':   { frets: [-1, 4, 6, 4, 5, 4], baseFret: 4, barre: 4 },
-
-            // D
             'D':      { frets: [-1, -1, 0, 2, 3, 2], baseFret: 1 },
             'Dm':     { frets: [-1, -1, 0, 2, 3, 1], baseFret: 1 },
             'D7':     { frets: [-1, -1, 0, 2, 1, 2], baseFret: 1 },
@@ -1007,38 +1001,28 @@
             'Dsus2':  { frets: [-1, -1, 0, 2, 3, 0], baseFret: 1 },
             'Dsus4':  { frets: [-1, -1, 0, 2, 3, 3], baseFret: 1 },
             'D/F#':   { frets: [2, 0, 0, 2, 3, 2],  baseFret: 1 },
-
-            // D# / Eb
             'D#':     { frets: [-1, 6, 8, 8, 8, 6], baseFret: 6, barre: 6 },
             'Eb':     { frets: [-1, 6, 8, 8, 8, 6], baseFret: 6, barre: 6 },
             'D#m':    { frets: [-1, 6, 8, 8, 7, 6], baseFret: 6, barre: 6 },
             'Ebm':    { frets: [-1, 6, 8, 8, 7, 6], baseFret: 6, barre: 6 },
             'Eb7':    { frets: [-1, 6, 8, 6, 8, 6], baseFret: 6, barre: 6 },
-
-            // E
             'E':      { frets: [0, 2, 2, 1, 0, 0],  baseFret: 1 },
             'Em':     { frets: [0, 2, 2, 0, 0, 0],  baseFret: 1 },
             'E7':     { frets: [0, 2, 0, 1, 0, 0],  baseFret: 1 },
             'Em7':    { frets: [0, 2, 2, 0, 3, 0],  baseFret: 1 },
             'Emaj7':  { frets: [0, 2, 1, 1, 0, 0],  baseFret: 1 },
             'Esus4':  { frets: [0, 2, 2, 2, 0, 0],  baseFret: 1 },
-
-            // F
             'F':      { frets: [1, 3, 3, 2, 1, 1],  baseFret: 1, barre: 1 },
             'Fm':     { frets: [1, 3, 3, 1, 1, 1],  baseFret: 1, barre: 1 },
             'F7':     { frets: [1, 3, 1, 2, 1, 1],  baseFret: 1, barre: 1 },
             'Fm7':    { frets: [1, 3, 1, 1, 1, 1],  baseFret: 1, barre: 1 },
             'Fmaj7':  { frets: [-1, -1, 3, 2, 1, 0], baseFret: 1 },
-
-            // F# / Gb
             'F#':     { frets: [2, 4, 4, 3, 2, 2],  baseFret: 2, barre: 2 },
             'Gb':     { frets: [2, 4, 4, 3, 2, 2],  baseFret: 2, barre: 2 },
             'F#m':    { frets: [2, 4, 4, 2, 2, 2],  baseFret: 2, barre: 2 },
             'Gbm':    { frets: [2, 4, 4, 2, 2, 2],  baseFret: 2, barre: 2 },
             'F#7':    { frets: [2, 4, 2, 3, 2, 2],  baseFret: 2, barre: 2 },
             'F#m7':   { frets: [2, 4, 2, 2, 2, 2],  baseFret: 2, barre: 2 },
-
-            // G
             'G':      { frets: [3, 2, 0, 0, 0, 3],  baseFret: 1 },
             'Gm':     { frets: [3, 5, 5, 3, 3, 3],  baseFret: 3, barre: 3 },
             'G7':     { frets: [3, 2, 0, 0, 0, 1],  baseFret: 1 },
@@ -1047,15 +1031,11 @@
             'Gsus4':  { frets: [3, 3, 0, 0, 1, 3],  baseFret: 1 },
             'G/B':    { frets: [-1, 2, 0, 0, 0, 3], baseFret: 1 },
             'G/H':    { frets: [-1, 2, 0, 0, 0, 3], baseFret: 1 },
-
-            // G# / Ab
             'G#':     { frets: [4, 6, 6, 5, 4, 4],  baseFret: 4, barre: 4 },
             'Ab':     { frets: [4, 6, 6, 5, 4, 4],  baseFret: 4, barre: 4 },
             'G#m':    { frets: [4, 6, 6, 4, 4, 4],  baseFret: 4, barre: 4 },
             'Abm':    { frets: [4, 6, 6, 4, 4, 4],  baseFret: 4, barre: 4 },
             'G#7':    { frets: [4, 6, 4, 5, 4, 4],  baseFret: 4, barre: 4 },
-
-            // A
             'A':      { frets: [-1, 0, 2, 2, 2, 0], baseFret: 1 },
             'Am':     { frets: [-1, 0, 2, 2, 1, 0], baseFret: 1 },
             'A7':     { frets: [-1, 0, 2, 0, 2, 0], baseFret: 1 },
@@ -1063,8 +1043,6 @@
             'Amaj7':  { frets: [-1, 0, 2, 1, 2, 0], baseFret: 1 },
             'Asus2':  { frets: [-1, 0, 2, 2, 0, 0], baseFret: 1 },
             'Asus4':  { frets: [-1, 0, 2, 2, 3, 0], baseFret: 1 },
-
-            // B (české B = Bb) / A#
             'B':      { frets: [-1, 1, 3, 3, 3, 1], baseFret: 1, barre: 1 },
             'Bb':     { frets: [-1, 1, 3, 3, 3, 1], baseFret: 1, barre: 1 },
             'A#':     { frets: [-1, 1, 3, 3, 3, 1], baseFret: 1, barre: 1 },
@@ -1073,15 +1051,12 @@
             'A#m':    { frets: [-1, 1, 3, 3, 2, 1], baseFret: 1, barre: 1 },
             'B7':     { frets: [-1, 1, 3, 1, 3, 1], baseFret: 1, barre: 1 },
             'Bb7':    { frets: [-1, 1, 3, 1, 3, 1], baseFret: 1, barre: 1 },
-
-            // H (české H)
             'H':      { frets: [-1, 2, 4, 4, 4, 2], baseFret: 2, barre: 2 },
             'Hm':     { frets: [-1, 2, 4, 4, 3, 2], baseFret: 2, barre: 2 },
             'H7':     { frets: [-1, 2, 1, 2, 0, 2], baseFret: 1 },
             'Hm7':    { frets: [-1, 2, 4, 2, 3, 2], baseFret: 2, barre: 2 }
         };
 
-        // Texty a tlačítka pro přemlouvání u varování
         const noResponses = [
             {
                 text: "<strong>Nenech se prosit!</strong> Kytara už je naladěná (skoro) a pár piv to srovná. Dáš tomu aspoň šanci?",
@@ -1098,6 +1073,18 @@
         ];
 
         let noClickCount = 0;
+
+        function getGitHubRepoInfo() {
+            if (GITHUB_OWNER && GITHUB_REPO) {
+                return { owner: GITHUB_OWNER, repo: GITHUB_REPO };
+            }
+            const pathParts = window.location.pathname.split('/').filter(p => p);
+            const hostnameParts = window.location.hostname.split('.');
+            if (window.location.hostname.includes('github.io') && hostnameParts[0] && pathParts[0]) {
+                return { owner: hostnameParts[0], repo: pathParts[0] };
+            }
+            return null;
+        }
 
         function isDetailViewActive() {
             const detailEl = document.getElementById('view-detail');
@@ -1476,7 +1463,6 @@
                 .toLowerCase();
         }
 
-        // --- REŽIM JEN TEXT (SKRYTÍ AKORDŮ) ---
         function initLyricsOnlyMode() {
             const saved = localStorage.getItem('lyrics_only_mode') === 'true';
             setLyricsOnlyMode(saved, false);
@@ -1488,7 +1474,6 @@
             const btn = document.getElementById('btn-lyrics-only');
             if (btn) {
                 btn.classList.toggle('active', isLyricsOnlyMode);
-                // Akordy vidět -> mikrofon (kliknutím skryješ); akordy skryté -> kytara (kliknutím zobrazíš)
                 btn.innerText = isLyricsOnlyMode ? '🎸' : '🎤';
                 btn.title = isLyricsOnlyMode ? 'Přepnout na akordy' : 'Přepnout na režim jen text';
             }
@@ -1509,7 +1494,6 @@
             setLyricsOnlyMode(nextState, true);
         }
 
-        // --- RYCHLÁ KEŠ A OFFLINE ÚLOŽIŠTĚ ---
         function getCachedSongText(url) {
             if (!url) return null;
             if (songTextCache.has(url)) {
@@ -1671,7 +1655,7 @@
             if (noClickCount < noResponses.length) {
                 const response = noResponses[noClickCount];
                 document.getElementById('gate-text').innerHTML = response.text;
-                
+
                 const btnNo = document.getElementById('btn-no');
                 if (response.btnNo) {
                     btnNo.innerText = response.btnNo;
@@ -1878,7 +1862,7 @@
 
             const detailContainer = document.getElementById('view-detail');
             const contentElem = document.getElementById('detail-content');
-            
+
             detailContainer.addEventListener('click', (e) => {
                 const clickedChord = e.target.closest('.chord');
                 if (clickedChord && !isLyricsOnlyMode) {
@@ -1893,7 +1877,7 @@
 
                 clickCount++;
                 if (clickCount === 1) {
-                    clickTimer = setTimeout(() => { clickCount = 0; }, 500); 
+                    clickTimer = setTimeout(() => { clickCount = 0; }, 500);
                 } else if (clickCount === 3) {
                     clearTimeout(clickTimer);
                     clickCount = 0;
@@ -1928,7 +1912,7 @@
                 if (isAnimating) return;
                 const touchEndX = e.changedTouches[0].clientX;
                 const touchEndY = e.changedTouches[0].clientY;
-                
+
                 const diffX = touchEndX - touchStartX;
                 const diffY = touchEndY - touchStartY;
 
@@ -2030,7 +2014,7 @@
         function initTheme() {
             const savedTheme = localStorage.getItem('theme');
             const themeBtn = document.getElementById('btn-theme');
-            
+
             if (savedTheme === 'light') {
                 document.body.classList.add('light-theme');
                 themeBtn.innerText = '🌙';
@@ -2044,7 +2028,7 @@
             const body = document.body;
             const themeBtn = document.getElementById('btn-theme');
             body.classList.toggle('light-theme');
-            
+
             if (body.classList.contains('light-theme')) {
                 localStorage.setItem('theme', 'light');
                 themeBtn.innerText = '🌙';
@@ -2057,15 +2041,11 @@
         async function fetchSongList() {
             const listContainer = document.getElementById('song-list');
             try {
-                const pathParts = window.location.pathname.split('/').filter(p => p);
-                const hostnameParts = window.location.hostname.split('.');
+                const repoInfo = getGitHubRepoInfo();
                 let songs = [];
 
-                if (window.location.hostname.includes('github.io')) {
-                    const user = hostnameParts[0];
-                    const repo = pathParts[0] || '';
-                    const apiUrl = `https://api.github.com/repos/${user}/${repo}/contents/`;
-
+                if (repoInfo) {
+                    const apiUrl = `https://api.github.com/repos/${repoInfo.owner}/${repoInfo.repo}/contents/`;
                     const response = await fetchWithTimeout(apiUrl, 6000);
                     if (response.ok) {
                         const files = await response.json();
@@ -2076,18 +2056,6 @@
                                 rawName: cleanTitle(file.name),
                                 url: file.download_url
                             }));
-                    }
-                }
-
-                if (songs.length === 0) {
-                    const res = await fetchWithTimeout('songs.json', 5000).catch(() => null);
-                    if (res && res.ok) {
-                        const fileNames = await res.json();
-                        songs = fileNames.map(name => ({
-                            formattedName: formatTitle(name),
-                            rawName: cleanTitle(name),
-                            url: name
-                        }));
                     }
                 }
 
@@ -2139,11 +2107,11 @@
                 syncJumpBtnToSongListEnd();
                 return;
             }
-            
+
             const borderColor = isInSecretMode ? 'var(--accent-color)' : 'var(--border-color)';
             const dataSource = isInSecretMode ? secretSongs : allSongs;
             const indexByUrl = new Map(dataSource.map((s, idx) => [s.url, idx + 1]));
-            
+
             listContainer.innerHTML = songs.map((song, index) => {
                 const displayNumber = indexByUrl.get(song.url) || (index + 1);
 
@@ -2184,7 +2152,7 @@
 
             const realIndex = dataSource.findIndex(s => s.url === song.url);
             currentSongIndex = realIndex !== -1 ? realIndex : index;
-            
+
             history.pushState({ view: 'detail', isSecret: isInSecretMode }, '', '#detail');
             showDetailUI(song, currentSongIndex + 1);
         }
@@ -2203,7 +2171,7 @@
             document.getElementById('detail-content').scrollLeft = 0;
             document.getElementById('detail-content').scrollTop = 0;
             positionNumpadAndBubble();
-            
+
             requestWakeLock();
             await openSongContent(song.url);
         }
@@ -2349,7 +2317,7 @@
             setDetailViewClass(false);
             await releaseWakeLock();
             document.body.classList.remove('stage-mode');
-            
+
             if (!restoreSecret) {
                 isInSecretMode = false;
                 const warningBanner = document.getElementById('warning-banner');
@@ -2575,7 +2543,7 @@
             cancelSecretTimer();
             if (isDetailViewActive()) return;
             isInSecretMode = true;
-            
+
             if (!isInitialLoad) {
                 history.pushState({ view: 'secret' }, '', '#secret');
             }
@@ -2584,7 +2552,7 @@
             if (warningBanner) warningBanner.style.display = 'none';
 
             const listContainer = document.getElementById('song-list');
-            
+
             if (secretSongs.length === 0) {
                 listContainer.innerHTML = '<div style="text-align: center; color: var(--accent-color); padding: 20px;">🔓 Načítám tajný repertoár...</div>';
             } else {
@@ -2592,17 +2560,13 @@
                 document.getElementById('search').value = '';
                 if (!isInitialLoad) window.scrollTo(0, 0);
             }
-            
+
             try {
-                const pathParts = window.location.pathname.split('/').filter(p => p);
-                const hostnameParts = window.location.hostname.split('.');
+                const repoInfo = getGitHubRepoInfo();
                 let songs = [];
 
-                if (window.location.hostname.includes('github.io')) {
-                    const user = hostnameParts[0];
-                    const repo = pathParts[0] || '';
-                    const apiUrl = `https://api.github.com/repos/${user}/${repo}/contents/secret`;
-
+                if (repoInfo) {
+                    const apiUrl = `https://api.github.com/repos/${repoInfo.owner}/${repoInfo.repo}/contents/secret`;
                     const response = await fetchWithTimeout(apiUrl, 6000);
                     if (response.ok) {
                         const files = await response.json();

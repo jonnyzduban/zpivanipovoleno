@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>🔥 Zpívání povoleno 2.0</title>
+    <link rel="icon" type="image/png" href="favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="shortcut icon" href="favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Zpívání" />
+    <link rel="manifest" href="site.webmanifest" />
+    <meta name="theme-color" content="#121212" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://api.github.com" crossorigin>
@@ -906,9 +913,8 @@
     </footer>
 
     <script>
-        // Nastavení GitHub repozitáře (nutné pro vlastní doménu zpivanipovoleno.cz)
-        const GITHUB_OWNER = 'jonnyzduban'; // uprav na svůj GitHub účet
-        const GITHUB_REPO  = 'zpivanipovoleno';            // uprav na název repozitáře (např. 'zpivani')
+        const GITHUB_OWNER = 'jonnyzduban';
+        const GITHUB_REPO  = 'zpivanipovoleno';
 
         let allSongs = [];
         let secretSongs = [];
@@ -1647,8 +1653,20 @@
 
         function acceptGate() {
             const today = new Date().toISOString().split('T')[0];
-            localStorage.setItem('singing_gate_confirmed', today);
+            try {
+                localStorage.setItem('singing_gate_confirmed', today);
+            } catch (e) {}
             document.getElementById('age-gate-overlay').style.display = 'none';
+
+            const listContainer = document.getElementById('song-list');
+            const hasRenderedItems = listContainer && listContainer.querySelector('.song-item');
+            if (!isInSecretMode && !hasRenderedItems) {
+                if (allSongs.length > 0) {
+                    renderSongList(allSongs);
+                } else {
+                    fetchSongList();
+                }
+            }
         }
 
         function rejectGate() {
@@ -1835,21 +1853,21 @@
                 }
             }, { passive: true });
 
-            const cachedSongs = localStorage.getItem('cached_songs');
-            if (cachedSongs) {
-                try {
+            try {
+                const cachedSongs = localStorage.getItem('cached_songs');
+                if (cachedSongs) {
                     allSongs = JSON.parse(cachedSongs);
                     renderSongList(allSongs);
                     startBackgroundOfflineSync(allSongs);
-                } catch (e) {}
-            }
+                }
+            } catch (e) {}
 
-            const cachedSecret = localStorage.getItem('cached_secret_songs');
-            if (cachedSecret) {
-                try {
+            try {
+                const cachedSecret = localStorage.getItem('cached_secret_songs');
+                if (cachedSecret) {
                     secretSongs = JSON.parse(cachedSecret);
-                } catch (e) {}
-            }
+                }
+            } catch (e) {}
 
             if (window.location.hash === '#secret') {
                 loadSecretSongs(true);
@@ -2062,12 +2080,14 @@
                 if (songs.length > 0) {
                     songs.sort((a, b) => a.rawName.localeCompare(b.rawName, 'cs', { sensitivity: 'base' }));
                     const serialized = JSON.stringify(songs);
-                    const changed = localStorage.getItem('cached_songs') !== serialized;
+                    let changed = true;
+                    try {
+                        changed = localStorage.getItem('cached_songs') !== serialized;
+                        if (changed) localStorage.setItem('cached_songs', serialized);
+                    } catch (e) {}
                     allSongs = songs;
-                    if (changed) {
-                        localStorage.setItem('cached_songs', serialized);
-                    }
-                    if (!isInSecretMode && window.location.hash !== '#detail' && (changed || listContainer.children.length !== songs.length)) {
+                    const hasRenderedItems = listContainer && listContainer.querySelector('.song-item');
+                    if (!isInSecretMode && window.location.hash !== '#detail' && (changed || !hasRenderedItems || listContainer.children.length !== songs.length)) {
                         renderSongList(allSongs);
                     }
                     startBackgroundOfflineSync(allSongs);

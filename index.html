@@ -167,6 +167,36 @@
             transform: scale(0.96);
         }
 
+        /* Toast pro instalaci PWA */
+        .install-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 16px;
+            transform: translateX(-50%);
+            max-width: min(92vw, 440px);
+            background-color: var(--card-bg);
+            color: var(--text-color);
+            border: 1.5px solid var(--accent-color);
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 12.5px;
+            line-height: 1.4;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+            z-index: 6000;
+            display: none;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .install-toast button {
+            background: transparent;
+            border: none;
+            color: var(--muted-text);
+            font-size: 15px;
+            cursor: pointer;
+            padding: 2px 4px;
+        }
+
         /* Vyhledávání a Seznam */
         .search-row {
             display: flex;
@@ -781,6 +811,12 @@
 
     <div id="water-ripple-layer" class="water-ripple-layer"></div>
 
+    <!-- TOAST PRO INSTALACI APLIKACE -->
+    <div id="install-toast" class="install-toast" onclick="event.stopPropagation()">
+        <span id="install-toast-text"></span>
+        <button type="button" onclick="hideInstallToast()" title="Zavřít">✕</button>
+    </div>
+
     <!-- POP-UP VAROVÁNÍ (1x ZA DEN) -->
     <div id="age-gate-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10,10,10,0.9); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 20px;">
         <div style="background: var(--card-bg, #1e1e1e); border: 1.5px solid var(--accent-color, #ff9800); border-radius: 16px; padding: 24px 20px; max-width: 420px; text-align: center; color: var(--text-color, #e6e4e0); box-shadow: 0 14px 36px rgba(0,0,0,0.7);">
@@ -844,6 +880,7 @@
             <div id="header-title" class="header-title" onclick="goHome()">🔥 Zpívání povoleno 2.0</div>
             <div class="header-controls">
                 <button class="btn-theme btn-lyrics-only" id="btn-lyrics-only" onclick="toggleLyricsOnly(event)" title="Přepnout na režim jen text">🎤</button>
+                <button class="btn-theme" id="btn-install" onclick="triggerInstallApp(event)" title="Stáhnout / nainstalovat aplikaci">📲</button>
                 <button class="btn-theme" id="btn-theme" onclick="toggleTheme(event)" title="Přepnout motiv">☀️</button>
             </div>
         </header>
@@ -933,6 +970,9 @@
         let isAnimating = false;
         let activeChordElement = null;
         let activeSongRequestId = 0;
+
+        let deferredInstallPrompt = null;
+        let installToastTimer = null;
 
         let numpadValue = '';
         let wrongNumberEmoji = '';
@@ -1079,6 +1119,58 @@
         ];
 
         let noClickCount = 0;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('btn-install');
+            if (btn) btn.title = 'Nainstalovat aplikaci';
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            showInstallToast('✅ Aplikace je nainstalovaná.');
+        });
+
+        function showInstallToast(message) {
+            const toast = document.getElementById('install-toast');
+            const textEl = document.getElementById('install-toast-text');
+            if (!toast || !textEl) return;
+            textEl.textContent = message;
+            toast.style.display = 'flex';
+            clearTimeout(installToastTimer);
+            installToastTimer = setTimeout(hideInstallToast, 6500);
+        }
+
+        function hideInstallToast() {
+            const toast = document.getElementById('install-toast');
+            if (toast) toast.style.display = 'none';
+        }
+
+        async function triggerInstallApp(event) {
+            if (event) event.stopPropagation();
+
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            if (isStandalone) {
+                showInstallToast('Aplikace už je nainstalovaná.');
+                return;
+            }
+
+            if (deferredInstallPrompt) {
+                const promptEvent = deferredInstallPrompt;
+                deferredInstallPrompt = null;
+                promptEvent.prompt();
+                await promptEvent.userChoice.catch(() => {});
+                return;
+            }
+
+            const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+            if (isIOS) {
+                showInstallToast('V Safari klepni na Sdílet (čtvereček se šipkou) → Přidat na plochu.');
+            } else {
+                showInstallToast('Otevři menu prohlížeče (⋮ / ⋯) → Nainstalovat aplikaci nebo Přidat na plochu.');
+            }
+        }
 
         function getGitHubRepoInfo() {
             if (GITHUB_OWNER && GITHUB_REPO) {
@@ -1905,6 +1997,9 @@
             });
 
             document.addEventListener('click', (e) => {
+                if (!e.target.closest('#install-toast') && !e.target.closest('#btn-install')) {
+                    hideInstallToast();
+                }
                 if (isNumpadOpen() && !e.target.closest('#custom-numpad') && !e.target.closest('#jump-number-btn')) {
                     e.preventDefault();
                     e.stopPropagation();

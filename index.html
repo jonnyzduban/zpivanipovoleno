@@ -61,18 +61,6 @@
             --border-color: #333333;
         }
 
-        body.light-theme {
-            --bg-color: #faf9f7;
-            --card-bg: #ffffff;
-            --card-hover: #f4f2ee;
-            --text-color: #181818;
-            --muted-text: #6b6862;
-            --accent-color: #f58a07;
-            --song-number-color: #f58a07;
-            --chord-color: #c23600;
-            --border-color: #e8e5df;
-        }
-
         * {
             box-sizing: border-box;
             margin: 0;
@@ -168,7 +156,7 @@
             transform: scale(0.96);
         }
 
-        .btn-theme {
+        .btn-lyrics-only {
             font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #121212;
             color: #e6e4e0;
@@ -182,10 +170,6 @@
             transition: transform 0.12s ease;
         }
 
-        .btn-theme:hover,
-        .btn-theme:focus,
-        .btn-theme:active,
-        .btn-theme.active,
         .btn-lyrics-only:hover,
         .btn-lyrics-only:focus,
         .btn-lyrics-only:active,
@@ -196,7 +180,7 @@
             outline: none;
         }
 
-        .btn-theme:active {
+        .btn-lyrics-only:active {
             transform: scale(0.96);
         }
 
@@ -524,8 +508,7 @@
             transition: opacity 0.3s, transform 0.3s;
         }
 
-        .song-title,
-        body.light-theme .song-title {
+        .song-title {
             font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 15px;
             font-weight: 700;
@@ -701,6 +684,7 @@
             flex-shrink: 0;
             font-size: 13.5px;
             font-weight: 500;
+            color: var(--text-color);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -708,14 +692,6 @@
             -webkit-user-select: none;
             user-select: none;
             transition: opacity 0.3s, transform 0.3s, color 0.25s ease;
-        }
-
-        body:not(.light-theme) footer {
-            color: var(--text-color);
-        }
-
-        body.light-theme footer {
-            color: var(--text-color);
         }
 
         .footer-center {
@@ -894,9 +870,8 @@
         <header id="main-header">
             <div id="header-title" class="header-title" onclick="goHome()">🔥 Zpívání povoleno!</div>
             <div class="header-controls">
+                <button class="btn-lyrics-only" id="btn-lyrics-only" onclick="toggleLyricsOnly(event)" title="Přepnout na režim jen text">🎤</button>
                 <button type="button" class="btn-ctrl btn-random-header" id="btn-random-header" onclick="selectRandomSong(event)" title="Náhodná písnička">🎲</button>
-                <button class="btn-theme btn-lyrics-only" id="btn-lyrics-only" onclick="toggleLyricsOnly(event)" title="Přepnout na režim jen text">🎤</button>
-                <button class="btn-theme" id="btn-theme" onclick="toggleTheme(event)" title="Přepnout motiv">☀️</button>
             </div>
         </header>
 
@@ -1904,7 +1879,6 @@
 
         function initApp() {
             checkAgeGate();
-            initTheme();
             initLyricsOnlyMode();
             initNumpadWidth();
             setupNumpadResizeControls();
@@ -2094,33 +2068,6 @@
                     }
                     positionNumpadAndBubble();
                 }, 50);
-            }
-        }
-
-        function initTheme() {
-            const savedTheme = localStorage.getItem('theme');
-            const themeBtn = document.getElementById('btn-theme');
-
-            if (savedTheme === 'light') {
-                document.body.classList.add('light-theme');
-                themeBtn.innerText = '🌙';
-            } else {
-                themeBtn.innerText = '☀️';
-            }
-        }
-
-        function toggleTheme(event) {
-            if (event) event.stopPropagation();
-            const body = document.body;
-            const themeBtn = document.getElementById('btn-theme');
-            body.classList.toggle('light-theme');
-
-            if (body.classList.contains('light-theme')) {
-                localStorage.setItem('theme', 'light');
-                themeBtn.innerText = '🌙';
-            } else {
-                localStorage.setItem('theme', 'dark');
-                themeBtn.innerText = '☀️';
             }
         }
 
